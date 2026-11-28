@@ -83,9 +83,8 @@ Build, test and run commands are in `runbook.md`. Run the tests and `gofmt` befo
 - Follow the **Interaction model** in `spec.md` for any new UI, and document new gestures there.
 
 **ASK FIRST**
-- Before changing the document model, the `.mmsc` format, the architecture, or user-visible behavior.
-- Before adding libraries, modules, endpoints, build steps, or features.
-- Before introducing any dependency on the network or on a specific operating system.
+- Before changing the `.mmsc` format.
+- Before introducing any dependency on the network or any external library.
 
 **NEVER**
 - Silently resolve conflicts between active documents; report the conflict and wait for instructions.

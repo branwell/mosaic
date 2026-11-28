@@ -30,6 +30,7 @@ function fillItems(dd, items, { run, close, formatShortcut }) {
       const sub = document.createElement('div');
       sub.className = 'dropdown';
       row.appendChild(sub);
+      row.addEventListener('mouseenter', () => fitSubmenu(sub));
       Promise.resolve(it.submenu()).then(subItems => {
         fillItems(sub, subItems.length ? subItems : [{ label: 'No recent files', empty: true }], { run, close, formatShortcut });
       });
@@ -38,6 +39,19 @@ function fillItems(dd, items, { run, close, formatShortcut }) {
     }
     dd.appendChild(row);
   }
+}
+
+// Keep an open submenu inside the window: shift it up when it would run off
+// the bottom, and open it to the left when it would run off the right.
+function fitSubmenu(sub) {
+  const margin = 4;
+  sub.style.top = '';
+  sub.classList.remove('flip-left');
+  const r = sub.getBoundingClientRect();
+  if (r.height === 0) return; // not shown
+  const over = r.bottom - (window.innerHeight - margin);
+  if (over > 0) sub.style.top = `${sub.offsetTop - Math.min(over, r.top - margin)}px`;
+  if (r.right > window.innerWidth - margin) sub.classList.add('flip-left');
 }
 
 export function createMenuBar(container, menus, run, { formatShortcut = s => s } = {}) {
@@ -113,6 +127,27 @@ export function createSaveDialog(el) {
       el.showModal();
       return new Promise(resolve => {
         el.addEventListener('close', () => resolve(el.returnValue || 'cancel'), { once: true });
+      });
+    },
+  };
+}
+
+// Asks for a resize percentage. Resolves the number, or null when cancelled.
+// The input's min and max (index.html) bound what is accepted.
+export function createResizeDialog(el) {
+  const input = el.querySelector('input');
+  el.querySelector('button[value="cancel"]').addEventListener('click', () => el.close('cancel'));
+  return {
+    ask(initial) {
+      input.value = String(initial);
+      el.returnValue = '';
+      el.showModal();
+      input.select();
+      return new Promise(resolve => {
+        el.addEventListener('close', () => {
+          const v = Number(input.value);
+          resolve(el.returnValue === 'ok' && v >= Number(input.min) && v <= Number(input.max) ? v : null);
+        }, { once: true });
       });
     },
   };

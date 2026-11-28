@@ -53,6 +53,11 @@ export const keymap = {
   sideBySide: null,
   stack: null,
   flatten: 'Ctrl+F', // replaces the browser's Find on the editor page
+  resize25: null,     // Resize to a percentage of the original pixels
+  resize50: 'Ctrl+Alt+5', // half size: Retina screenshots at 1x (⌘⇧5 is the macOS screenshot key)
+  resize100: null,
+  resize200: null,
+  resizeCustom: null, // asks for a percentage
 
   // View
   zoomIn: ['Ctrl+=', 'Ctrl+Shift+='],

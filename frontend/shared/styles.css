@@ -98,6 +98,7 @@ body {
 .item .shortcut { color: var(--fg-muted); }
 .item.has-submenu::after { content: "\25B8"; color: var(--fg-muted); }
 .item > .dropdown { top: -5px; left: 100%; }
+.item > .dropdown.flip-left { left: auto; right: 100%; }
 .item:hover > .dropdown { display: block; }
 .item.empty { color: var(--fg-disabled); font-style: italic; }
 .separator { height: 1px; margin: 4px 0; background: var(--border); }
@@ -390,6 +391,17 @@ canvas.editor[data-cursor="e"], canvas.editor[data-cursor="w"] { cursor: ew-resi
 .dialog p { margin: 0; }
 .dialog .dialog-title { font-weight: 600; margin-bottom: 6px; }
 .dialog .dialog-text { color: var(--fg-muted); margin-bottom: 16px; }
+.dialog-field { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; color: var(--fg-muted); }
+.dialog-field input {
+  width: 90px;
+  padding: 4px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg);
+  font: inherit;
+}
+.dialog-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dialog-buttons { display: flex; gap: 8px; }
 .dialog-spacer { flex: 1; }
 .dialog-buttons button {

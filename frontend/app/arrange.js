@@ -1,5 +1,5 @@
 // Commands that rearrange sprites: group, z-order, align, side by side,
-// duplicate, delete and flatten. Each is one undo step.
+// resize, duplicate, delete and flatten. Each is one undo step.
 
 import { newId } from './document.js';
 import { renderSprites, toPngBlob, decodeImage } from './raster.js';
@@ -17,6 +17,32 @@ export function groupSelected(doc) {
 export function ungroupSelected(doc) {
   if (!doc.selectedSprites().some(s => s.group)) return;
   doc.commit(() => { for (const s of doc.selectedSprites()) delete s.group; });
+}
+
+// Resize the selection to a percentage of its original pixels (100 shows the
+// image's pixels 1:1). Each unit keeps its top-left corner. A group scales as
+// one unit by the factor that brings its bottom-most member to the percentage,
+// so its layout is kept. Sizes and positions round to whole pixels, as drag
+// scaling does.
+export function resizeSelected(doc, percent) {
+  const units = doc.selectionUnits();
+  if (units.length === 0 || !(percent > 0)) return;
+  const p = percent / 100;
+  doc.commit(() => {
+    for (const u of units) {
+      const first = doc.sprites.find(s => u.sprites.includes(s));
+      const src = first.crop || doc.images.get(first.image);
+      const fx = p * (src.w ?? src.width) / first.w;
+      const fy = p * (src.h ?? src.height) / first.h;
+      const { x: ox, y: oy } = u.rect;
+      for (const s of u.sprites) {
+        s.x = Math.round(ox + (s.x - ox) * fx);
+        s.y = Math.round(oy + (s.y - oy) * fy);
+        s.w = Math.max(1, Math.round(s.w * fx));
+        s.h = Math.max(1, Math.round(s.h * fy));
+      }
+    }
+  });
 }
 
 export function bringToFront(doc) {

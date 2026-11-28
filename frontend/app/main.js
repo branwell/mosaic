@@ -9,7 +9,7 @@ import * as files from './files.js';
 import * as region from './region.js';
 import { decodeImage, renderSprites, toPngBlob } from './raster.js';
 import { attachTextEditor } from './text.js';
-import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog } from './menu.js';
+import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog } from './menu.js';
 import { buildKeymap, eventKeyName, formatKey, stripModifiers } from './keys.js';
 
 const doc = new Document();
@@ -31,6 +31,8 @@ const status = createStatusBar({
   message: document.getElementById('message'),
 });
 const saveDialog = createSaveDialog(document.getElementById('save-dialog'));
+const resizeDialog = createResizeDialog(document.getElementById('resize-dialog'));
+let lastResizePercent = 50; // the Custom… dialog offers the last value used
 
 // Internal clipboard: {kind: 'sprites', records, images} or {kind: 'pixels', image,
 // rect} (see region.copyRegion), or null.
@@ -159,6 +161,17 @@ const actions = {
   sideBySide: () => arrange.pack(doc, 'x'),
   stack: () => arrange.pack(doc, 'y'),
   flatten: () => arrange.flattenSelected(doc),
+  resize25: () => resize(25),
+  resize50: () => resize(50),
+  resize100: () => resize(100),
+  resize200: () => resize(200),
+  resizeCustom: async () => {
+    if (!hasSelection()) return;
+    const p = await resizeDialog.ask(lastResizePercent);
+    if (p === null) return;
+    lastResizePercent = p;
+    resize(p);
+  },
 
   zoomIn: () => view.setZoomCentered(doc.view.zoom * 1.25),
   zoomOut: () => view.setZoomCentered(doc.view.zoom / 1.25),
@@ -196,6 +209,11 @@ function writeSystemImage(blob, w, h) {
     lastPixelWrite = null;
     status.message('Could not write to the system clipboard: ' + err.message, { error: true });
   });
+}
+
+function resize(percent) {
+  tools.exitCrop(true);
+  arrange.resizeSelected(doc, percent);
 }
 
 function nudge(dx, dy) { if (!tools.cropping) arrange.nudgeSelected(doc, dx, dy); }
@@ -238,6 +256,15 @@ const arrangeItems = [
   'sep',
   item('Side by Side', 'sideBySide', multiUnit),
   item('Stack', 'stack', multiUnit),
+  'sep',
+  { label: 'Resize', enabled: hasSelection, submenu: () => [
+    item('25%', 'resize25', hasSelection),
+    item('50%', 'resize50', hasSelection),
+    item('100% (Actual Pixels)', 'resize100', hasSelection),
+    item('200%', 'resize200', hasSelection),
+    'sep',
+    item('Custom…', 'resizeCustom', hasSelection),
+  ] },
   'sep',
   item('Flatten', 'flatten', () => doc.selection.size >= 2),
 ];
