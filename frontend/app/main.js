@@ -11,7 +11,7 @@ import { decodeImage, renderFull, toPngBlob } from './raster.js';
 import { attachTextEditor } from './text.js';
 import { attachReplaceTool } from './replace.js';
 import { createColorPanel } from './colorpanel.js';
-import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog } from './menu.js';
+import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog, createMessageDialog } from './menu.js';
 import { buildKeymap, eventKeyName, formatKey, stripModifiers } from './keys.js';
 
 const doc = new Document();
@@ -35,6 +35,7 @@ const status = createStatusBar({
 const replace = attachReplaceTool({ doc, tools, status, canvas });
 const saveDialog = createSaveDialog(document.getElementById('save-dialog'));
 const resizeDialog = createResizeDialog(document.getElementById('resize-dialog'));
+const messageDialog = createMessageDialog(document.getElementById('message-dialog'));
 let lastResizePercent = 50; // the Custom… dialog offers the last value used
 
 // Internal clipboard: {kind: 'sprites', records, images} or {kind: 'pixels', image,
@@ -91,6 +92,20 @@ async function confirmDiscard() {
   if (answer === 'cancel') return false;
   if (answer === 'save') await files.saveFile(doc);
   return true;
+}
+
+// Open a file from the recent list. One that was moved, renamed or deleted
+// is reported and dropped from the list; the current document stays.
+async function openRecent(r) {
+  if (!(await confirmDiscard())) return;
+  try {
+    await files.openFile(doc, r.handle);
+  } catch (err) {
+    if (err?.name !== 'NotFoundError') throw err;
+    await files.removeRecent(r.time);
+    await messageDialog.show(`Can't find ${r.name}`,
+      'It may have been moved, renamed or deleted. It has been removed from Open Recent.');
+  }
 }
 
 async function importFromPicker() {
@@ -295,7 +310,7 @@ const menus = [
     item('New', 'new'), // browsers reserve Ctrl/Cmd+N for a new window
     item('Open…', 'open'),
     { label: 'Open Recent', submenu: async () => (await files.listRecent()).map(r => ({
-      label: r.name, action: async () => { if (await confirmDiscard()) await files.openFile(doc, r.handle); },
+      label: r.name, action: () => openRecent(r),
     })) },
     'sep',
     item('Save', 'save'),

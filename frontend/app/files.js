@@ -221,6 +221,17 @@ export async function listRecent() {
   }
 }
 
+// Drop one entry, identified by when it was added, from the recent list.
+export async function removeRecent(time) {
+  try {
+    const list = (await listRecent()).filter(r => r.time !== time);
+    const db = await openDb();
+    await request(db.transaction(STORE, 'readwrite').objectStore(STORE).put(list, KEY));
+  } catch (err) {
+    console.warn('recent files:', err);
+  }
+}
+
 export async function addRecent(handle) {
   try {
     const existing = await listRecent();

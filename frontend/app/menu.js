@@ -118,6 +118,20 @@ export function createContextMenu(items, run, { formatShortcut = s => s } = {}) 
 
 // The "Save changes?" dialog. ask(name) resolves to 'save', 'discard' or
 // 'cancel'; Escape cancels.
+// A notice the user acknowledges with OK (or Escape).
+export function createMessageDialog(el) {
+  const title = el.querySelector('.dialog-title');
+  const text = el.querySelector('.dialog-text');
+  return {
+    show(heading, body) {
+      title.textContent = heading;
+      text.textContent = body;
+      el.showModal();
+      return new Promise(resolve => el.addEventListener('close', resolve, { once: true }));
+    },
+  };
+}
+
 export function createSaveDialog(el) {
   const title = el.querySelector('.dialog-title');
   return {

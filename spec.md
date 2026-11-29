@@ -245,7 +245,7 @@ Menu **File**: New (no shortcut; browsers reserve Ctrl+N), Open (Ctrl+O), Open R
 - Open and Save As use the browser's native file dialogs (`showOpenFilePicker`, `showSaveFilePicker`) with the `.mmsc` type suggested. Save writes to the handle retained from Open or Save As; a never-saved document falls back to Save As.
 - Export PNG renders the bounding box of all sprites; Export Selection as PNG renders the bounding box of the selection. Both are transparent where nothing is drawn and go through a save dialog suggesting a `.png` name. They render as Flatten does (see Operations): at the density of the sharpest sprite, so a Retina screenshot resized to 50% exports with all its pixels and 1× sprites beside it become exact blocks, within the same size limit and with the same warning when detail must be lost.
 - The document is *dirty* after any undoable operation and clean after Save, Save As, New or Open. Closing or reloading a dirty tab prompts the browser's leave-page warning (its wording is the browser's own). New, Open and Open Recent on a dirty document first ask *Save changes to name.mmsc?* with Save (the default, on Enter), Don't Save and Cancel; Escape cancels. Save saves as Save does, and cancelling its Save As dialog cancels the New or Open as well.
-- Open Recent lists the last ten file handles stored in the browser's IndexedDB. Chrome may ask for permission again before reading one.
+- Open Recent lists the last ten file handles stored in the browser's IndexedDB. Chrome may ask for permission again before reading one. When the chosen file can no longer be found (moved, renamed or deleted), a dialog says *Can't find name.mmsc*, explains that it may have been moved, renamed or deleted, and that it has been removed from Open Recent; OK or Escape closes it. The entry is removed and the current document is unchanged. (The Save changes question, if any, comes first, since the file is only read after it.)
 - The window title is `name.mmsc — Mosaic`, with a leading `•` when dirty.
 
 ### 4.10 Undo
@@ -320,7 +320,7 @@ The swatches show their colors, a checkerboard for Transparent, and a dashed out
 - Dark theme throughout, defined as CSS custom properties in `frontend/shared/styles.css`. Canvas background is a dark neutral; a subtle dot grid marks canvas pixels at 100% and scales with zoom.
 - Selected sprites show a thin accent outline; the reference sprite's outline is thicker. Handles are small filled squares.
 - Groups are outlined as one bounding box when selected.
-- Transient errors (decode failure, save failure) appear in the status bar for a few seconds; nothing modal.
+- Transient errors (decode failure, save failure) appear in the status bar for a few seconds; nothing modal. The exceptions are questions that need an answer (Save changes, Resize Custom…) and a missing recent file (4.9), which changes the recent list and so is acknowledged with OK.
 
 ## 6. Local API
 

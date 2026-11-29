@@ -8,7 +8,7 @@ Possible bugs, loose ends, and things noticed but not fixed. Not a source of req
 - **No automated frontend tests in the repo.** The prototype was checked with ad hoc headless Chrome scripts that were not kept. Adding a test tool needs approval (see `AGENTS.md`).
 - **`keymap.js` and `spec.md` disagree.** `keymap.js` has zoom in and out bindings (`Ctrl+=`, `Ctrl+-`) that §4.7 doesn't list. Awaiting a decision on which is correct. (The crop key mismatch was settled as `C` on 2026-11-21.)
 - **Paste from the system clipboard** relies on the browser firing a `paste` event while the canvas has focus; verified in principle only. Click the canvas once after loading if Ctrl+V seems dead.
-- **Recent files** store `FileSystemFileHandle`s in IndexedDB; Chrome may re-prompt for permission on first use after a restart. Entries whose files were moved or deleted are not pruned yet.
+- **Recent files** store `FileSystemFileHandle`s in IndexedDB; Chrome may re-prompt for permission on first use after a restart. A missing file is reported and removed when chosen (checked headless with a browser-private file deleted after adding it); not yet checked by hand with a real file moved or deleted in Finder.
 - **Undo stack is unbounded.** Snapshots are small (sprite records only), but a very long session with thousands of edits will grow memory. Cap it if that becomes real.
 - **Held arrow keys** create one undo step per repeat. Coalescing nudges into a single step would be friendlier.
 - **Single-binary distribution:** the frontend is served from disk via `-frontend`. Embedding it with `embed` is a future step (listed in `spec.md`).

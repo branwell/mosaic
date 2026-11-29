@@ -58,7 +58,7 @@ To run a built binary from another directory, pass `-frontend` with the path to 
 | `listen on …: … address already in use` with `-addr` | The port you named is busy. Pick another one; explicit addresses do not fall back. |
 | "Opening and saving files needs Chrome or Edge" | The browser lacks the File System Access API, or the page is not in a secure context. Use Chrome or Edge, and open the page on `127.0.0.1` or `localhost`, not on a LAN address. |
 | Ctrl+V does not paste an image | The browser fires `paste` only while the page has focus. Click the canvas once, then paste again. |
-| Open Recent asks for permission again | Chrome asks again for access to stored file handles after a restart. Allow it. An entry whose file was moved or deleted fails to open; it is not removed from the list yet (see `status.md`). |
+| Open Recent asks for permission again | Chrome asks again for access to stored file handles after a restart. Allow it. An entry whose file was moved, renamed or deleted is reported and removed from the list when chosen. |
 | Recent list is empty | The list is stored per browser profile and origin. Changing the port or host (`localhost` versus `127.0.0.1`) starts a separate, empty list. This includes the server falling back to a neighbouring port because 47615 was busy; check the startup message. |
 | Editor changes don't show up | Reload the page. If a module still looks stale, hard-reload (Ctrl+Shift+R). |
 | Shortcut does not work or appears to be missing | Look for a keymap error in the status bar after loading. Browsers reserve some combinations (Ctrl+N, Ctrl+T, Ctrl+W). |
