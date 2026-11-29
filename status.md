@@ -26,6 +26,8 @@ Possible bugs, loose ends, and things noticed but not fixed. Not a source of req
 
 - **Flatten, export and copy at full density checked headless only.** A 1-pixel checkerboard resized to 50% and flattened with a 1× sprite came out pixel-exact at 2×, the 1× sprite as exact 2×2 blocks; the size limit lowered the density and warned; undo restored the sprites. Export's render and the system-clipboard copy came out at the same 2× size. Not yet checked by hand: real Retina screenshots through flatten, Export (the save dialog) and pasting a copy into another application, and how long encoding a large render takes (2× has 4× the pixels).
 
+- **Extending crop checked headless only.** Dragging the east and west crop edges past the image, the blue and transparent fills, the image's own transparent pixel kept, density (a 50% image grew by 2 image pixels per canvas pixel), Escape, undo, Copy applying an open crop first, and zoom keeping it open were verified with trusted input. Not yet checked by hand: how the checkerboard preview looks, and Save applying an open crop (needs the file dialog).
+
 ## Possible bugs
 
 (none known)

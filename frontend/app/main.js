@@ -61,6 +61,7 @@ function setBackground(color) {
   background = color;
   try { if (color) localStorage.setItem(BACKGROUND_KEY, color); else localStorage.removeItem(BACKGROUND_KEY); } catch { /* not remembered */ }
   showBackground();
+  view.render(); // an extending crop previews the background
 }
 
 // ---- document change → UI ----
@@ -232,9 +233,15 @@ function resize(percent) {
 
 function nudge(dx, dy) { if (!tools.cropping) arrange.nudgeSelected(doc, dx, dy); }
 
+// Commands that leave an open crop session alone; any other command applies
+// the crop first, as Enter does, so a crop in progress is never saved.
+const KEEPS_CROP = new Set(['escape', 'enter', 'crop', 'zoomIn', 'zoomOut', 'zoomReset', 'fitAll',
+  'toolSelect', 'toolRegion', 'toolText', 'toolReplace']);
+
 async function run(action) {
   const fn = typeof action === 'function' ? action : actions[action];
   if (!fn) return;
+  if (tools.cropping && !KEEPS_CROP.has(action)) tools.exitCrop(true);
   try {
     await fn();
   } catch (err) {

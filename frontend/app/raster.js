@@ -93,11 +93,24 @@ export function renderFull(doc, sprites, what) {
 }
 
 // Cut a source-pixel rectangle out of an image at its natural resolution.
-// The pixels are drawn synchronously, so the canvas can be used as a drawable
-// at once; the PNG bytes follow as a promise.
-export function cropPixels(image, c) {
+// The rectangle may reach past the image's edges (an extending crop): that
+// area is filled with `fill` (a CSS color), or left transparent when it is
+// null. The pixels are drawn synchronously, so the canvas can be used as a
+// drawable at once; the PNG bytes follow as a promise.
+export function cropPixels(image, c, fill = null) {
   const canvas = new OffscreenCanvas(c.w, c.h);
-  canvas.getContext('2d').drawImage(image.drawable, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+  const ctx = canvas.getContext('2d');
+  // The part of the rectangle that lies on the image.
+  const x1 = Math.max(0, c.x), y1 = Math.max(0, c.y);
+  const x2 = Math.min(image.width, c.x + c.w), y2 = Math.min(image.height, c.y + c.h);
+  const onImage = x2 > x1 && y2 > y1;
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, c.w, c.h);
+    // The image's own transparent pixels stay transparent.
+    if (onImage) ctx.clearRect(x1 - c.x, y1 - c.y, x2 - x1, y2 - y1);
+  }
+  if (onImage) ctx.drawImage(image.drawable, x1, y1, x2 - x1, y2 - y1, x1 - c.x, y1 - c.y, x2 - x1, y2 - y1);
   return { canvas, blob: toPngBlob(canvas) };
 }
 

@@ -140,6 +140,8 @@ export class View {
         handle: get('--handle', '#ffffff'),
         dim: get('--canvas-dim', 'rgba(0,0,0,0.6)'),
         regionShadow: get('--region-shadow', '#000000'),
+        checkerA: get('--checker-a', '#9a9aa3'),
+        checkerB: get('--checker-b', '#6a6a73'),
       };
     }
     return this._colors;
@@ -271,11 +273,36 @@ export class View {
   drawCropped(ctx, s, crop) {
     const image = this.doc.images.get(s.image);
     if (!image) return;
+    const full = { x: crop.fullX, y: crop.fullY, w: image.width * crop.kx, h: image.height * crop.ky };
     ctx.save();
     ctx.globalAlpha = 0.3;
-    ctx.drawImage(image.drawable, crop.fullX, crop.fullY, image.width * crop.kx, image.height * crop.ky);
+    ctx.drawImage(image.drawable, full.x, full.y, full.w, full.h);
     ctx.restore();
+    // Where the crop reaches past the image: the fill it will get.
+    const added = subtractRect(rectOf(s), full);
+    if (added.length) {
+      const fill = crop.fill();
+      ctx.save();
+      ctx.fillStyle = fill || this.checker(ctx);
+      for (const r of added) ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.restore();
+    }
     drawSprite(ctx, this.doc, s);
+  }
+
+  // A checkerboard fill for transparent areas, 8 screen pixels a square.
+  checker(ctx) {
+    if (!this._checkerTile) {
+      const c = this.colors();
+      const t = new OffscreenCanvas(16, 16), x = t.getContext('2d');
+      x.fillStyle = c.checkerA; x.fillRect(0, 0, 16, 16);
+      x.fillStyle = c.checkerB; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
+      this._checkerTile = t;
+    }
+    const p = ctx.createPattern(this._checkerTile, 'repeat');
+    const k = 1 / (this.dpr * this.doc.view.zoom);
+    p.setTransform(new DOMMatrix([k * this.dpr, 0, 0, k * this.dpr, 0, 0]));
+    return p;
   }
 
   drawCropOverlay(ctx, c, crop) {
@@ -287,4 +314,17 @@ export class View {
     ctx.strokeRect(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, Math.round(r.w), Math.round(r.h));
     this.drawHandles(ctx, c, rectOf(s));
   }
+}
+
+// The parts of rect a outside rect b, as up to four rects.
+function subtractRect(a, b) {
+  const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+  const x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+  if (x2 <= x1 || y2 <= y1) return [a];
+  const out = [];
+  if (y1 > a.y) out.push({ x: a.x, y: a.y, w: a.w, h: y1 - a.y });
+  if (y2 < a.y + a.h) out.push({ x: a.x, y: y2, w: a.w, h: a.y + a.h - y2 });
+  if (x1 > a.x) out.push({ x: a.x, y: y1, w: x1 - a.x, h: y2 - y1 });
+  if (x2 < a.x + a.w) out.push({ x: x2, y: y1, w: a.x + a.w - x2, h: y2 - y1 });
+  return out;
 }

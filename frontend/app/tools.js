@@ -4,7 +4,7 @@
 // returned tools object.
 
 import { rectOf, rectInside } from './document.js';
-import { cropPixels, clearedCanvas } from './raster.js';
+import { cropPixels, clearedCanvas, MAX_RENDER_SIDE } from './raster.js';
 import { canvasToRegionPoint, regionFits, regionToCanvas, visibleSource, movedRegion, moveRegion } from './region.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -65,6 +65,7 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
       if (!s.crop) s.crop = { ...c };
       view.overlay.crop = {
         id, kx, ky, fullX: s.x - c.x * kx, fullY: s.y - c.y * ky, width: image.width, height: image.height,
+        fill: background, // what an extended area shows and is filled with
       };
       doc.setSelection([id]);
       return true;
@@ -80,7 +81,7 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
         const whole = c && c.x === 0 && c.y === 0 && c.w === crop.width && c.h === crop.height;
         if (c && !whole) {
           // The original image is left untouched for other sprites and for undo.
-          const { canvas, blob } = cropPixels(doc.images.get(s.image), c);
+          const { canvas, blob } = cropPixels(doc.images.get(s.image), c, background());
           s.image = doc.addImage({ ext: 'png', width: c.w, height: c.h, blob, drawable: canvas });
         }
         delete s.crop;
@@ -417,10 +418,12 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
     const c = s.crop, h = d.handle;
     const sx = (cp.x - crop.fullX) / crop.kx, sy = (cp.y - crop.fullY) / crop.ky;
     let x1 = c.x, y1 = c.y, x2 = c.x + c.w, y2 = c.y + c.h;
-    if (h.includes('w')) x1 = clamp(Math.round(sx), 0, x2 - 1);
-    if (h.includes('e')) x2 = clamp(Math.round(sx), x1 + 1, crop.width);
-    if (h.includes('n')) y1 = clamp(Math.round(sy), 0, y2 - 1);
-    if (h.includes('s')) y2 = clamp(Math.round(sy), y1 + 1, crop.height);
+    // Edges may pass the image's edges to extend it, up to the size limit.
+    const M = MAX_RENDER_SIDE;
+    if (h.includes('w')) x1 = clamp(Math.round(sx), x2 - M, x2 - 1);
+    if (h.includes('e')) x2 = clamp(Math.round(sx), x1 + 1, x1 + M);
+    if (h.includes('n')) y1 = clamp(Math.round(sy), y2 - M, y2 - 1);
+    if (h.includes('s')) y2 = clamp(Math.round(sy), y1 + 1, y1 + M);
     s.crop = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
     s.x = crop.fullX + x1 * crop.kx;
     s.y = crop.fullY + y1 * crop.ky;
