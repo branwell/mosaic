@@ -158,6 +158,7 @@ export class View {
 
     ctx.save();
     ctx.setTransform(this.dpr * v.zoom, 0, 0, this.dpr * v.zoom, this.dpr * v.panX, this.dpr * v.panY);
+    ctx.imageSmoothingQuality = 'high'; // the default, low, roughens downscaled images
     const move = this.overlay.regionMove;
     for (const s of doc.sprites) {
       if (crop && s.id === crop.id) this.drawCropped(ctx, s, crop);

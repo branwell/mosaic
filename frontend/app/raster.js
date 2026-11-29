@@ -1,5 +1,5 @@
-// Rendering sprites to pixels. Used by the on-screen view, by flatten and by
-// the PNG exports, so every path draws a sprite the same way.
+// Rendering sprites to pixels: the on-screen view (drawSprite), and flatten,
+// the PNG exports and the system-clipboard copy (renderFull).
 
 import { rectOf, unionRect } from './document.js';
 
@@ -19,16 +19,77 @@ export function pixelBox(sprites) {
   return { x, y, w: Math.max(1, Math.ceil(r.x + r.w) - x), h: Math.max(1, Math.ceil(r.y + r.h) - y) };
 }
 
-// Render the given sprites (in the order given, which should be z order) at
-// true pixel size onto a transparent canvas the size of their bounding box.
-export function renderSprites(doc, sprites) {
+// Largest image a render may produce, per side and in total. Well inside
+// Chrome's canvas limits, and still quick to encode as PNG.
+export const MAX_RENDER_SIDE = 16384;
+export const MAX_RENDER_PIXELS = 64 * 1024 * 1024;
+
+const EPS = 1e-6;
+
+// The visible source rectangle of a sprite's image.
+function sourceOf(doc, s) {
+  const image = doc.images.get(s.image);
+  return image && (s.crop || { x: 0, y: 0, w: image.width, h: image.height });
+}
+
+// Image pixels per canvas pixel needed to keep every source pixel of the
+// sprites: the densest sprite's (a screenshot resized to 50% has 2), rounded
+// up to a whole number, at least 1, and lowered if the render of `box` would
+// pass the size limits. `wanted` is the density before that limit.
+export function renderDensity(doc, sprites, box) {
+  let d = 1;
+  for (const s of sprites) {
+    const c = sourceOf(doc, s);
+    if (c) d = Math.max(d, c.w / s.w, c.h / s.h);
+  }
+  const wanted = Math.ceil(d - EPS);
+  const fit = Math.floor(Math.min(MAX_RENDER_SIDE / box.w, MAX_RENDER_SIDE / box.h, Math.sqrt(MAX_RENDER_PIXELS / (box.w * box.h))));
+  return { density: Math.max(1, Math.min(wanted, fit)), wanted };
+}
+
+// Render the given sprites (in the order given, which should be z order) onto
+// a transparent canvas covering their bounding box at `density` image pixels
+// per canvas pixel. Each sprite is placed on whole image pixels. A sprite
+// enlarged only by the density (shown at or below its own size) is copied
+// exactly, each source pixel becoming a whole block; any other resampling is
+// high quality. `lost` counts sprites drawn with fewer pixels than their
+// source has, which discards detail.
+export function renderSprites(doc, sprites, density = 1) {
   const box = pixelBox(sprites);
   if (!box) return null;
-  const canvas = new OffscreenCanvas(box.w, box.h);
+  const k = density;
+  const canvas = new OffscreenCanvas(box.w * k, box.h * k);
   const ctx = canvas.getContext('2d');
-  ctx.translate(-box.x, -box.y);
-  for (const s of sprites) drawSprite(ctx, doc, s);
-  return { canvas, box };
+  ctx.imageSmoothingQuality = 'high';
+  let lost = 0;
+  for (const s of sprites) {
+    const image = doc.images.get(s.image);
+    if (!image) continue;
+    const c = sourceOf(doc, s);
+    const x1 = Math.round((s.x - box.x) * k), y1 = Math.round((s.y - box.y) * k);
+    const w = Math.max(1, Math.round((s.x + s.w - box.x) * k) - x1);
+    const h = Math.max(1, Math.round((s.y + s.h - box.y) * k) - y1);
+    const kx = w / c.w, ky = h / c.h;
+    const own = s.w <= c.w + EPS && s.h <= c.h + EPS;
+    ctx.imageSmoothingEnabled = !(own && Number.isInteger(kx) && Number.isInteger(ky));
+    if (kx < 1 - EPS || ky < 1 - EPS) lost++;
+    ctx.drawImage(image.drawable, c.x, c.y, c.w, c.h, x1, y1, w, h);
+  }
+  return { canvas, box, density: k, lost };
+}
+
+// Render sprites as flatten, export and copy do: at the density that keeps
+// every pixel of the sharpest sprite, within the size limit. `warning` says
+// what detail was lost when the limit forced a lower density, else null.
+export function renderFull(doc, sprites, what) {
+  const box = pixelBox(sprites);
+  if (!box) return null;
+  const { density, wanted } = renderDensity(doc, sprites, box);
+  const r = renderSprites(doc, sprites, density);
+  r.warning = r.lost
+    ? `${what} lowered the resolution of ${r.lost} sprite${r.lost === 1 ? '' : 's'}: full detail needs ${wanted}× (over ${MAX_RENDER_SIDE} px a side or 64 megapixels); used ${density}×`
+    : null;
+  return r;
 }
 
 // Cut a source-pixel rectangle out of an image at its natural resolution.
@@ -64,6 +125,40 @@ export function movePixels(image, base, r, dx, dy, fill = null) {
   const canvas = clearedCanvas(image, base, r, fill);
   canvas.getContext('2d').drawImage(image.drawable, base.x + r.x, base.y + r.y, r.w, r.h, r.x + dx, r.y + dy, r.w, r.h);
   return { canvas, blob: toPngBlob(canvas) };
+}
+
+// The visible source rectangle `base` of an image with the pixels inside
+// `area` (relative to base) that match `from` recolored to `to` (see
+// recolor). Returns the number of pixels changed, plus the canvas and its
+// PNG bytes when that is not zero.
+export function replaceColorPixels(image, base, area, from, to, tolerance) {
+  const canvas = new OffscreenCanvas(base.w, base.h);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(image.drawable, base.x, base.y, base.w, base.h, 0, 0, base.w, base.h);
+  const data = ctx.getImageData(area.x, area.y, area.w, area.h);
+  const count = recolor(data.data, from, to, tolerance);
+  if (count === 0) return { count };
+  ctx.putImageData(data, area.x, area.y);
+  return { canvas, blob: toPngBlob(canvas), count };
+}
+
+// Recolor RGBA pixel data in place. A pixel matches when it is not fully
+// transparent and each of r, g, b is within `tolerance` (0–255) of `from`
+// ([r, g, b]). A match takes the r, g, b of `to` and keeps its alpha, or
+// becomes fully transparent when `to` is null. Returns how many pixels
+// actually changed.
+export function recolor(px, from, to, tolerance) {
+  const [fr, fg, fb] = from;
+  let count = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] === 0) continue;
+    if (Math.abs(px[i] - fr) > tolerance || Math.abs(px[i + 1] - fg) > tolerance || Math.abs(px[i + 2] - fb) > tolerance) continue;
+    if (!to) { px[i + 3] = 0; count++; continue; }
+    if (px[i] === to[0] && px[i + 1] === to[1] && px[i + 2] === to[2]) continue;
+    px[i] = to[0]; px[i + 1] = to[1]; px[i + 2] = to[2];
+    count++;
+  }
+  return count;
 }
 
 // Draw text in one style onto a canvas fitted to its ink, plus a pixel of

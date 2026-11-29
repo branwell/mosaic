@@ -2,7 +2,7 @@
 // save through the File System Access API, recent files, and the local API
 // that packs and unpacks .mmsc archives.
 
-import { decodeImage, renderSprites, toPngBlob } from './raster.js';
+import { decodeImage, renderFull, toPngBlob } from './raster.js';
 import { PALETTE_SIZE, normalizePalette } from './document.js';
 
 const EXT_BY_MIME = {
@@ -154,13 +154,15 @@ export async function saveFile(doc, { as = false } = {}) {
   await addRecent(handle);
 }
 
+// Returns a warning when detail had to be lost (see renderFull), else null.
 export async function exportPng(doc, sprites, suggestedName) {
   requireFileSystemAccess();
-  const rendered = renderSprites(doc, sprites);
+  const rendered = renderFull(doc, sprites, 'Export');
   if (!rendered) throw new Error('Nothing to export');
   const blob = await toPngBlob(rendered.canvas);
   const handle = await window.showSaveFilePicker({ types: PNG_TYPES, suggestedName });
   await writeHandle(handle, blob);
+  return rendered.warning;
 }
 
 // ---- palette files (.mmscpal) ----

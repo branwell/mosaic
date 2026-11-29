@@ -2,7 +2,7 @@
 // resize, duplicate, delete and flatten. Each is one undo step.
 
 import { newId } from './document.js';
-import { renderSprites, toPngBlob, decodeImage } from './raster.js';
+import { renderFull, toPngBlob, decodeImage } from './raster.js';
 
 const DUPLICATE_OFFSET = 20;
 
@@ -145,15 +145,17 @@ export function nudgeSelected(doc, dx, dy) {
 }
 
 // Replace the selection with one sprite holding its rendered pixels.
+// Flatten at the density of the sharpest sprite so no source pixel is lost.
+// Returns a warning when the size limit forced a lower density, else null.
 export async function flattenSelected(doc) {
   const sel = doc.selectedSprites();
-  if (sel.length < 2) return;
-  const rendered = renderSprites(doc, sel);
-  if (!rendered) return;
+  if (sel.length < 2) return null;
+  const rendered = renderFull(doc, sel, 'Flatten');
+  if (!rendered) return null;
+  const { box } = rendered;
   const blob = await toPngBlob(rendered.canvas);
   const decoded = await decodeImage(blob);
   const imageId = doc.addImage({ ext: 'png', width: decoded.width, height: decoded.height, blob, drawable: decoded.drawable });
-  const { box } = rendered;
   doc.commit(() => {
     const ids = new Set(sel.map(s => s.id));
     const topIndex = Math.max(...sel.map(s => doc.indexOf(s.id)));
@@ -164,4 +166,5 @@ export async function flattenSelected(doc) {
     doc.dissolveSmallGroups();
     doc.selection = new Set([sprite.id]);
   });
+  return rendered.warning;
 }

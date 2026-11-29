@@ -79,10 +79,11 @@ export const keymap = {
   toolSelect: 'V',
   toolRegion: 'M',
   toolText: 'T',
+  toolReplace: 'R',
 
   // Modes
   escape: 'Escape', // leave crop mode discarding changes; close menus; clear region, else selection
-  enter: 'Enter',   // leave crop mode keeping changes
+  enter: 'Enter',   // leave crop mode keeping changes; Replace with the Replace Color tool
 
   // Held keys: active while pressed
   pan: 'Space',     // hold and drag with the left button to pan

@@ -144,8 +144,9 @@ body {
 .palette-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
 /* A color swatch. The color comes from --swatch; transparent shows a checkerboard. */
-.palette .swatch {
+.swatch, .palette .swatch {
   --swatch: transparent;
+  position: relative;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -154,8 +155,9 @@ body {
   background: var(--swatch);
   cursor: pointer;
 }
-.palette .swatch:hover { border-color: var(--fg-muted); background: var(--swatch); }
-.palette .swatch[data-transparent="true"], .palette .swatch[data-color="transparent"] {
+.swatch:hover, .palette .swatch:hover { border-color: var(--fg-muted); background: var(--swatch); }
+.swatch[data-transparent="true"], .swatch[data-color="transparent"],
+.swatch[data-transparent="true"]:hover, .swatch[data-color="transparent"]:hover {
   background-color: var(--checker-a);
   background-image:
     linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%),
@@ -163,11 +165,30 @@ body {
   background-size: 10px 10px;
   background-position: 0 0, 5px 5px;
 }
-.palette .swatch[aria-checked="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swatch[aria-checked="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.swatch-panel {
+/* An empty slot (or no color chosen) is a dashed outline with a plus. */
+.swatch[data-empty="true"], .swatch[data-empty="true"]:hover {
+  background: transparent;
+  border-style: dashed;
+}
+.swatch[data-empty="true"]::after {
+  content: "+";
   position: absolute;
-  left: calc(100% + 6px);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.swatch[data-empty="true"]:hover::after { color: var(--fg); }
+
+/* Color panel (colorpanel.js), placed by --x/--y beside or under its swatch. */
+.swatch-panel {
+  position: fixed;
+  left: var(--x);
+  top: var(--y);
   z-index: 50;
   padding: 8px;
   background: var(--bg-elev);
@@ -179,49 +200,32 @@ body {
 .swatch-panel[hidden] { display: none; }
 .swatch-panel-title { color: var(--fg); margin-bottom: 2px; }
 .swatch-panel-hint { color: var(--fg-muted); font-size: 12px; margin-bottom: 8px; }
-.swatch-choices { display: flex; gap: 6px; }
+.swatch-choices { display: flex; gap: 6px; margin-top: 6px; }
 
-/* Custom colors saved with the document. An empty slot is a dashed outline
-   with a plus; a filled one shows its color through --swatch. */
+/* Custom colors saved with the document, five to a row. */
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(5, 30px);
   gap: 6px;
   margin-top: 6px;
 }
-.palette .swatch-grid .swatch { position: relative; }
-.palette .swatch[data-empty="true"], .palette .swatch[data-empty="true"]:hover {
-  background: transparent;
-  border-style: dashed;
-}
-.palette .swatch[data-empty="true"]::after {
-  content: "+";
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--fg-muted);
-  font-size: 16px;
-  line-height: 1;
-}
-.palette .swatch[data-empty="true"]:hover::after { color: var(--fg); }
 
-/* The color input behind every slot: invisible, moved into the slot being
-   edited so the browser's picker opens beside it. */
 .swatch-panel-buttons { display: flex; gap: 6px; margin-top: 10px; }
-.palette .swatch-panel-buttons button {
+.swatch-panel-buttons button {
   flex: 1;
-  width: auto;
-  height: auto;
   padding: 4px 8px;
   background: var(--bg-hover);
   border: 1px solid var(--border);
+  border-radius: 4px;
   color: var(--fg);
   font: inherit;
   font-size: 12px;
+  cursor: pointer;
 }
-.palette .swatch-panel-buttons button:hover { border-color: var(--fg-muted); }
+.swatch-panel-buttons button:hover { border-color: var(--fg-muted); }
 
+/* The color input behind every slot: invisible, moved into the slot being
+   edited so the browser's picker opens beside it. */
 .swatch-picker {
   position: absolute;
   left: 0;
@@ -257,6 +261,41 @@ canvas.editor[data-cursor="grab"] { cursor: grab; }
 canvas.editor[data-cursor="grabbing"] { cursor: grabbing; }
 canvas.editor[data-cursor="crosshair"] { cursor: crosshair; }
 canvas.editor[data-cursor="text"] { cursor: text; }
+
+/* A tool's options, in a bar at the top-left of the canvas (Replace Color). */
+.tool-options {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.tool-options[hidden] { display: none; }
+.tool-options .swatch { width: 24px; height: 24px; border-radius: 3px; }
+.tool-options-tolerance { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+.tool-options-tolerance input { width: 110px; accent-color: var(--accent); }
+.tool-options-tolerance output { min-width: 3.5em; color: var(--fg); }
+.tool-options button.primary {
+  margin-left: 6px;
+  padding: 3px 12px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.tool-options button.primary:hover { filter: brightness(1.1); }
+.tool-options button.primary:disabled { background: var(--bg-hover); border-color: var(--border); color: var(--fg-disabled); cursor: default; filter: none; }
 
 /* Text tool: a box at the click point, with its options above it. The font,
    size and color come from the --text-* properties; --x/--y place it. */

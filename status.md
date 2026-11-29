@@ -22,6 +22,10 @@ Possible bugs, loose ends, and things noticed but not fixed. Not a source of req
 
 - **Background palette not yet checked in a browser.** The 20 custom color slots (spec §4.12) were syntax-checked only. To check by hand: the picker opening beside an empty slot, the background following it, a click on a filled slot using it, a double-click editing it, the title gaining `•` after a slot change, the palette surviving Save and reopen, and Save Palette and Load Palette through the real file dialogs.
 
+- **Replace Color tool checked headless only.** With trusted input over the DevTools protocol: the R key and tool button, the Replace swatch opening the browser's eyedropper (with a stand-in, since headless Chrome cannot show it), the With panel, Escape, tolerance 0% and 10%, alpha kept on soft pixels, Replace All and Enter, undo, no undo step when nothing matches, the region kept across Region and Replace Color and limiting the replace, and the background panel after it moved into the shared color panel module (open, slot click). Not yet checked by hand: picking with the real eyedropper and its magnifier, the picked color matching the image at 100% zoom (it reads the screen), the native color picker from a slot in the With or background panel, and large photos (the replace runs on the main thread and may pause briefly on very large images).
+
+- **Flatten, export and copy at full density checked headless only.** A 1-pixel checkerboard resized to 50% and flattened with a 1× sprite came out pixel-exact at 2×, the 1× sprite as exact 2×2 blocks; the size limit lowered the density and warned; undo restored the sprites. Export's render and the system-clipboard copy came out at the same 2× size. Not yet checked by hand: real Retina screenshots through flatten, Export (the save dialog) and pasting a copy into another application, and how long encoding a large render takes (2× has 4× the pixels).
+
 ## Possible bugs
 
 (none known)

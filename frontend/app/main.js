@@ -7,8 +7,10 @@ import { attachTools } from './tools.js';
 import * as arrange from './arrange.js';
 import * as files from './files.js';
 import * as region from './region.js';
-import { decodeImage, renderSprites, toPngBlob } from './raster.js';
+import { decodeImage, renderFull, toPngBlob } from './raster.js';
 import { attachTextEditor } from './text.js';
+import { attachReplaceTool } from './replace.js';
+import { createColorPanel } from './colorpanel.js';
 import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog } from './menu.js';
 import { buildKeymap, eventKeyName, formatKey, stripModifiers } from './keys.js';
 
@@ -30,6 +32,7 @@ const status = createStatusBar({
   selectionInfo: document.getElementById('selection-info'),
   message: document.getElementById('message'),
 });
+const replace = attachReplaceTool({ doc, tools, status, canvas });
 const saveDialog = createSaveDialog(document.getElementById('save-dialog'));
 const resizeDialog = createResizeDialog(document.getElementById('resize-dialog'));
 let lastResizePercent = 50; // the Custom… dialog offers the last value used
@@ -111,8 +114,8 @@ const actions = {
   save: () => files.saveFile(doc),
   saveAs: () => files.saveFile(doc, { as: true }),
   import: importFromPicker,
-  exportPng: () => files.exportPng(doc, doc.sprites, doc.name + '.png'),
-  exportSelection: () => files.exportPng(doc, doc.selectedSprites(), doc.name + '-selection.png'),
+  exportPng: async () => warn(await files.exportPng(doc, doc.sprites, doc.name + '.png')),
+  exportSelection: async () => warn(await files.exportPng(doc, doc.selectedSprites(), doc.name + '-selection.png')),
 
   undo: () => { tools.exitCrop(true); doc.undo(); },
   redo: () => { tools.exitCrop(true); doc.redo(); },
@@ -125,8 +128,10 @@ const actions = {
     clipboard = { kind: 'sprites', records: sel.map(s => ({ ...s, crop: s.crop && { ...s.crop } })), images };
     // Other applications get the selection as one PNG; pasting it back into
     // Mosaic is recognised and pastes the sprite records instead.
-    const rendered = renderSprites(doc, sel);
-    if (rendered) writeSystemImage(toPngBlob(rendered.canvas), rendered.box.w, rendered.box.h);
+    const rendered = renderFull(doc, sel, 'Copy');
+    if (!rendered) return;
+    writeSystemImage(toPngBlob(rendered.canvas), rendered.canvas.width, rendered.canvas.height);
+    warn(rendered.warning);
   },
   cut: () => {
     const r = tools.region;
@@ -160,7 +165,7 @@ const actions = {
   alignVCenter: () => arrange.align(doc, 'vcenter'),
   sideBySide: () => arrange.pack(doc, 'x'),
   stack: () => arrange.pack(doc, 'y'),
-  flatten: () => arrange.flattenSelected(doc),
+  flatten: async () => warn(await arrange.flattenSelected(doc)),
   resize25: () => resize(25),
   resize50: () => resize(50),
   resize100: () => resize(100),
@@ -184,12 +189,16 @@ const actions = {
   toolSelect: () => tools.setTool('select'),
   toolRegion: () => tools.setTool('region'),
   toolText: () => tools.setTool('text'),
+  toolReplace: () => tools.setTool('replace'),
 
   escape: () => {
     if (tools.cropping) tools.exitCrop(false);
     else if (!tools.clearRegion()) doc.clearSelection();
   },
-  enter: () => { if (tools.cropping) tools.exitCrop(true); },
+  enter: () => {
+    if (tools.cropping) tools.exitCrop(true);
+    else if (tools.tool === 'replace') replace.run();
+  },
 };
 
 // Put the region's pixels on the internal clipboard and, as PNG, on the
@@ -209,6 +218,11 @@ function writeSystemImage(blob, w, h) {
     lastPixelWrite = null;
     status.message('Could not write to the system clipboard: ' + err.message, { error: true });
   });
+}
+
+// Show a warning that detail was lost (Pixel fidelity), if there is one.
+function warn(message) {
+  if (message) status.message(message, { error: true, ms: 10000 });
 }
 
 function resize(percent) {
@@ -330,97 +344,31 @@ for (const b of palette.querySelectorAll('button[data-tool]')) {
 // ---- background swatch ----
 
 const bgButton = document.getElementById('background');
-const bgPanel = document.getElementById('background-panel');
-const bgSlots = document.getElementById('background-slots');
-const bgPicker = document.getElementById('background-custom');
-// Clicks within this long of each other are a double-click; a click on a
-// filled slot waits this long before closing the panel so a second click can
-// still land and edit the slot instead.
-const DOUBLE_CLICK_MS = 300;
-let editingSlot = -1;   // palette slot the color picker is filling, or -1
-let closeTimer = 0;
-
-for (let i = 0; i < PALETTE_SIZE; i++) {
-  const b = document.createElement('button');
-  b.className = 'swatch';
-  b.dataset.slot = String(i);
-  bgSlots.append(b);
-}
+const bgPanel = createColorPanel({
+  doc, title: 'Background', hint: 'Fills areas left by Cut and Delete', transparent: true,
+  current: () => background,
+  onChoose: setBackground,
+  onDone: () => canvas.focus(),
+  buttons: [
+    { label: 'Save Palette', title: 'Save the custom colors to a palette file',
+      onClick: () => run(() => files.savePalette(doc.palette, doc.name + '.mmscpal')) },
+    { label: 'Load Palette', title: 'Replace the custom colors with a palette file',
+      onClick: () => run(async () => {
+        const { palette, skipped } = await files.loadPalette();
+        doc.setPalette(palette);
+        if (skipped) status.message(`${skipped} palette entr${skipped === 1 ? 'y was' : 'ies were'} not loaded (only ${PALETTE_SIZE} #rrggbb colors fit)`);
+      }) },
+  ],
+});
 
 function showBackground() {
   bgButton.style.setProperty('--swatch', background || 'transparent');
   bgButton.dataset.transparent = String(!background);
   bgButton.title = `Background: ${background || 'transparent'} (fills areas left by Cut and Delete)`;
-  for (const b of bgPanel.querySelectorAll('[data-color]')) {
-    const c = b.dataset.color === 'transparent' ? null : b.dataset.color;
-    if (c) b.style.setProperty('--swatch', c);
-    b.setAttribute('aria-checked', String(c === background));
-  }
-  for (const b of bgSlots.children) {
-    const c = doc.palette[Number(b.dataset.slot)];
-    b.dataset.empty = String(!c);
-    if (c) b.style.setProperty('--swatch', c); else b.style.removeProperty('--swatch');
-    b.setAttribute('aria-checked', String(c !== null && c === background));
-    b.title = c ? `${c}: click to use, double-click to change` : 'Empty: click to choose a color';
-  }
+  bgPanel.refresh();
 }
 
-function closeBackgroundPanel() {
-  clearTimeout(closeTimer);
-  bgPanel.hidden = true;
-}
-
-// Open the browser's color picker to fill a palette slot. The picker input
-// moves into the slot so the picker opens beside it.
-function editSlot(i, slot) {
-  editingSlot = i;
-  bgPicker.value = doc.palette[i] || background || '#808080';
-  slot.append(bgPicker);
-  try { bgPicker.showPicker(); } catch { bgPicker.click(); }
-}
-
-bgButton.addEventListener('click', () => {
-  bgPanel.hidden = !bgPanel.hidden;
-  if (!bgPanel.hidden) bgPanel.style.top = bgButton.offsetTop + 'px';
-});
-for (const b of bgPanel.querySelectorAll('[data-color]')) {
-  b.addEventListener('click', () => {
-    setBackground(b.dataset.color === 'transparent' ? null : b.dataset.color);
-    closeBackgroundPanel();
-    canvas.focus();
-  });
-}
-bgSlots.addEventListener('click', e => {
-  const slot = e.target.closest('[data-slot]');
-  if (!slot || e.target === bgPicker) return;
-  const i = Number(slot.dataset.slot);
-  clearTimeout(closeTimer);
-  if (!doc.palette[i]) { editSlot(i, slot); return; }
-  if (e.detail >= 2) { editSlot(i, slot); return; }
-  setBackground(doc.palette[i]);
-  closeTimer = setTimeout(() => { closeBackgroundPanel(); canvas.focus(); }, DOUBLE_CLICK_MS);
-});
-bgPicker.addEventListener('input', () => {
-  if (editingSlot < 0) return;
-  doc.setPaletteColor(editingSlot, bgPicker.value);
-  setBackground(bgPicker.value);
-});
-bgPicker.addEventListener('change', () => { editingSlot = -1; });
-document.getElementById('palette-save').addEventListener('click', () =>
-  run(() => files.savePalette(doc.palette, doc.name + '.mmscpal')));
-document.getElementById('palette-load').addEventListener('click', () => run(async () => {
-  const { palette, skipped } = await files.loadPalette();
-  doc.setPalette(palette);
-  if (skipped) status.message(`${skipped} palette entr${skipped === 1 ? 'y was' : 'ies were'} not loaded (only ${PALETTE_SIZE} #rrggbb colors fit)`);
-}));
-document.addEventListener('pointerdown', e => {
-  if (!bgPanel.hidden && !bgPanel.contains(e.target) && e.target !== bgButton) closeBackgroundPanel();
-});
-window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !bgPanel.hidden) { closeBackgroundPanel(); canvas.focus(); e.stopImmediatePropagation(); }
-}, true);
-// The palette belongs to the document: New and Open replace it.
-doc.onChange(showBackground);
+bgButton.addEventListener('click', () => bgPanel.toggle(bgButton, 'right'));
 showBackground();
 
 document.getElementById('zoom-reset').addEventListener('click', () => run('zoomReset'));

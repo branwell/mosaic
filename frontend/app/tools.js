@@ -1,5 +1,5 @@
 // Pointer interactions on the canvas: select, marquee, move, scale, crop,
-// region, pan and wheel zoom. The active tool (select, region or text) decides what
+// region, pan and wheel zoom. The active tool (select, region, text or replace) decides what
 // a left-drag does; panning, zoom and crop mode work the same in every tool. Keyboard handling lives in main.js and calls into the
 // returned tools object.
 
@@ -35,8 +35,10 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
 
     setTool(name) {
       if (name === state.tool) return;
+      // The region stays between Region and Replace Color, which can act on it.
+      const keepRegion = [name, state.tool].every(t => t === 'region' || t === 'replace');
       state.tool = name;
-      view.overlay.region = null;
+      if (!keepRegion) view.overlay.region = null;
       view.overlay.handles = name === 'select';
       doc.emit();
     },
@@ -113,6 +115,7 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
     }
 
     if (state.tool === 'text') { onText(cp); return; }
+    if (state.tool === 'replace') { replaceDown(cp); return; }
     if (state.tool === 'region' && regionDown(e, cp)) return;
 
     const unit = doc.singleUnitSelected();
@@ -176,6 +179,13 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
     }
     tools.setTool('select');
     return false;
+  }
+
+  // Replace Color tool: a press on a sprite selects it alone (its group if
+  // grouped); a press on empty canvas clears the selection. Nothing is dragged.
+  function replaceDown(cp) {
+    const hit = view.hitSprite(cp.x, cp.y);
+    if (hit) doc.setSelection(doc.unitOf(hit.id)); else doc.clearSelection();
   }
 
   function begin(e, drag) {
@@ -252,6 +262,7 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
       return;
     }
     if (state.tool === 'text') { setCursor('text'); return; }
+    if (state.tool === 'replace') { setCursor(null); return; }
     if (state.tool === 'region') {
       const sel = doc.selectedSprites();
       const s = sel.length === 1 && !sel[0].group ? sel[0] : null;
