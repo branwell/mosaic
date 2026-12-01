@@ -207,6 +207,20 @@ export function renderText(text, { font, size, color }, lineHeight) {
   return { canvas, blob: toPngBlob(canvas), x, y };
 }
 
+// Draw an icon (a decoded SVG, already sized to w×h) in one color: every
+// pixel it draws takes the color and keeps its own alpha, so antialiased
+// edges and translucent parts stay as they are whatever colors the file used.
+export function renderIcon(drawable, w, h, color) {
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(drawable, 0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, w, h);
+  return { canvas, blob: toPngBlob(canvas) };
+}
+
 export function toPngBlob(canvas) {
   return canvas.convertToBlob({ type: 'image/png' });
 }

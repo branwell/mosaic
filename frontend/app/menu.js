@@ -132,6 +132,26 @@ export function createMessageDialog(el) {
   };
 }
 
+// A yes/no question. ask(heading, body, okLabel) resolves true for the OK
+// button, false for Cancel or Escape.
+export function createConfirmDialog(el) {
+  const title = el.querySelector('.dialog-title');
+  const text = el.querySelector('.dialog-text');
+  const ok = el.querySelector('button[value="ok"]');
+  return {
+    ask(heading, body, okLabel = 'OK') {
+      title.textContent = heading;
+      text.textContent = body;
+      ok.textContent = okLabel;
+      el.returnValue = '';
+      el.showModal();
+      return new Promise(resolve => {
+        el.addEventListener('close', () => resolve(el.returnValue === 'ok'), { once: true });
+      });
+    },
+  };
+}
+
 export function createSaveDialog(el) {
   const title = el.querySelector('.dialog-title');
   return {

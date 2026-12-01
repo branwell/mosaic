@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"mosaic/api"
+	"mosaic/icons"
 )
 
 const (
@@ -34,6 +35,7 @@ const (
 func main() {
 	addr := flag.String("addr", defaultAddr, "address to listen on (keep it on loopback)")
 	frontend := flag.String("frontend", "../frontend", "path to the frontend folder")
+	iconsFlag := flag.String("icons", "../icons", "path to the icon libraries folder")
 	flag.Parse()
 
 	dir, err := filepath.Abs(*frontend)
@@ -42,6 +44,10 @@ func main() {
 	}
 	if st, err := os.Stat(filepath.Join(dir, "index.html")); err != nil || st.IsDir() {
 		log.Fatalf("frontend folder %s has no index.html", dir)
+	}
+	iconsDir, err := filepath.Abs(*iconsFlag)
+	if err != nil {
+		log.Fatalf("resolve icons path: %v", err)
 	}
 
 	// An address given on the command line is used exactly; only the default
@@ -63,7 +69,8 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	api.Register(mux)
+	api.Register(mux, iconsDir)
+	mux.Handle("GET /icons/", noCache(http.StripPrefix("/icons/", iconFiles(iconsDir))))
 	mux.Handle("/", noCache(http.FileServer(http.Dir(dir))))
 
 	bound := ln.Addr().String()
@@ -71,6 +78,7 @@ func main() {
 		fmt.Printf("Mosaic: %s is in use; using %s instead. Open Recent is kept separately for each port.\n", *addr, bound)
 	}
 	fmt.Printf("Mosaic: serving %s on http://%s\n", dir, bound)
+	fmt.Printf("Mosaic: icon libraries in %s\n", iconsDir)
 	if err := http.Serve(ln, identify(mux)); err != nil {
 		log.Fatalf("serve: %v", err)
 	}
@@ -132,6 +140,23 @@ func identify(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(identityHeader, "1")
 		next.ServeHTTP(w, r)
+	})
+}
+
+// iconFiles serves the SVG files of the icon libraries and nothing else: no
+// directory listings, hidden files or favorites. The page only ever loads
+// them as images; the headers keep an SVG opened directly in a tab from
+// running script as well.
+func iconFiles(root string) http.Handler {
+	files := http.FileServer(http.Dir(root))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !icons.ValidPath(r.URL.Path) {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		files.ServeHTTP(w, r)
 	})
 }
 

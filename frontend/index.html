@@ -22,8 +22,30 @@
       <button data-tool="replace" aria-label="Replace Color">
         <svg viewBox="0 0 18 18"><path d="M11.5 2.5l4 4M13.5 4.5l-8 8-3 1 1-3 8-8" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 16.5h5" stroke-linecap="round"/></svg>
       </button>
+      <button data-tool="icon" aria-label="Icons">
+        <svg viewBox="0 0 18 18"><rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="10.5" y="2.5" width="5" height="5" rx="1"/><rect x="2.5" y="10.5" width="5" height="5" rx="1"/><rect x="10.5" y="10.5" width="5" height="5" rx="1"/></svg>
+      </button>
       <div class="palette-sep"></div>
       <button class="swatch" id="background" aria-label="Background" aria-haspopup="true"></button>
+    </aside>
+    <aside class="icon-panel" id="icon-panel" aria-label="Icons" hidden>
+      <div class="icon-panel-bar">
+        <input type="search" id="icon-search" placeholder="Search icons" spellcheck="false" aria-label="Search icons">
+        <button id="icon-refresh" title="Re-read the icons folder" aria-label="Refresh">
+          <svg viewBox="0 0 18 18"><path d="M14.5 9a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="icon-panel-bar">
+        <label title="Longest side in canvas pixels">Size <input type="number" id="icon-size" step="1"> px</label>
+        <span class="icon-size-presets" id="icon-size-presets"></span>
+      </div>
+      <div class="icon-panel-bar">
+        <span>Color</span>
+        <button class="swatch" id="icon-color" aria-label="Icon color" aria-haspopup="true"></button>
+        <span class="dialog-spacer"></span>
+        <button id="icon-delete" title="Remove the selected icons from the library (Ctrl-click or Shift-click to select)" disabled>Delete</button>
+      </div>
+      <div class="icon-sections" id="icon-sections"></div>
     </aside>
     <div class="stage" id="stage">
       <canvas class="editor" id="editor" tabindex="0"></canvas>
@@ -89,6 +111,17 @@
       <div class="dialog-buttons">
         <span class="dialog-spacer"></span>
         <button value="ok" class="primary" autofocus>OK</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <form method="dialog">
+      <p class="dialog-title" id="confirm-dialog-title"></p>
+      <p class="dialog-text"></p>
+      <div class="dialog-buttons">
+        <span class="dialog-spacer"></span>
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="ok" class="primary"></button>
       </div>
     </form>
   </dialog>

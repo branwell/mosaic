@@ -80,6 +80,7 @@ export const keymap = {
   toolRegion: 'M',
   toolText: 'T',
   toolReplace: 'R',
+  toolIcon: 'I',
 
   // Modes
   escape: 'Escape', // leave crop mode discarding changes; close menus; clear region, else selection

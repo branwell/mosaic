@@ -1,6 +1,6 @@
 // Pointer interactions on the canvas: select, marquee, move, scale, crop,
-// region, pan and wheel zoom. The active tool (select, region, text or replace) decides what
-// a left-drag does; panning, zoom and crop mode work the same in every tool. Keyboard handling lives in main.js and calls into the
+// region, pan and wheel zoom. The active tool (select, region, text, replace or icon) decides what
+// a left-drag does (icon acts as select on the canvas); panning, zoom and crop mode work the same in every tool. Keyboard handling lives in main.js and calls into the
 // returned tools object.
 
 import { rectOf, rectInside } from './document.js';
@@ -39,7 +39,7 @@ export function attachTools(canvas, doc, view, { onContextMenu = () => {}, backg
       const keepRegion = [name, state.tool].every(t => t === 'region' || t === 'replace');
       state.tool = name;
       if (!keepRegion) view.overlay.region = null;
-      view.overlay.handles = name === 'select';
+      view.overlay.handles = name === 'select' || name === 'icon';
       doc.emit();
     },
 

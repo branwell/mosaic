@@ -10,8 +10,9 @@ import * as region from './region.js';
 import { decodeImage, renderFull, toPngBlob } from './raster.js';
 import { attachTextEditor } from './text.js';
 import { attachReplaceTool } from './replace.js';
+import { attachIconTool } from './icons.js';
 import { createColorPanel } from './colorpanel.js';
-import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog, createMessageDialog } from './menu.js';
+import { createMenuBar, createContextMenu, createStatusBar, createSaveDialog, createResizeDialog, createMessageDialog, createConfirmDialog } from './menu.js';
 import { buildKeymap, eventKeyName, formatKey, stripModifiers } from './keys.js';
 
 const doc = new Document();
@@ -36,6 +37,8 @@ const replace = attachReplaceTool({ doc, tools, status, canvas });
 const saveDialog = createSaveDialog(document.getElementById('save-dialog'));
 const resizeDialog = createResizeDialog(document.getElementById('resize-dialog'));
 const messageDialog = createMessageDialog(document.getElementById('message-dialog'));
+const confirmDialog = createConfirmDialog(document.getElementById('confirm-dialog'));
+const icons = attachIconTool({ doc, view, tools, status, canvas, confirm: confirmDialog.ask });
 let lastResizePercent = 50; // the Custom… dialog offers the last value used
 
 // Internal clipboard: {kind: 'sprites', records, images} or {kind: 'pixels', image,
@@ -206,6 +209,7 @@ const actions = {
   toolRegion: () => tools.setTool('region'),
   toolText: () => tools.setTool('text'),
   toolReplace: () => tools.setTool('replace'),
+  toolIcon: () => tools.setTool('icon'),
 
   escape: () => {
     if (tools.cropping) tools.exitCrop(false);
@@ -251,7 +255,7 @@ function nudge(dx, dy) { if (!tools.cropping) arrange.nudgeSelected(doc, dx, dy)
 // Commands that leave an open crop session alone; any other command applies
 // the crop first, as Enter does, so a crop in progress is never saved.
 const KEEPS_CROP = new Set(['escape', 'enter', 'crop', 'zoomIn', 'zoomOut', 'zoomReset', 'fitAll',
-  'toolSelect', 'toolRegion', 'toolText', 'toolReplace']);
+  'toolSelect', 'toolRegion', 'toolText', 'toolReplace', 'toolIcon']);
 
 async function run(action) {
   const fn = typeof action === 'function' ? action : actions[action];
@@ -463,14 +467,25 @@ async function isOwnClipboardImage(images) {
   }
 }
 
-stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('dragover'); });
-stage.addEventListener('dragleave', () => stage.classList.remove('dragover'));
+// An icon dragged from the icon panel shows as a ghost at its placed size
+// instead of the import overlay.
+const dragPoint = e => { const sp = view.pointerPos(e); return view.toCanvas(sp.x, sp.y); };
+stage.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (icons.isIconDrag()) { e.dataTransfer.dropEffect = 'copy'; icons.dragOver(dragPoint(e)); } else stage.classList.add('dragover');
+});
+stage.addEventListener('dragleave', e => {
+  if (stage.contains(e.relatedTarget)) return; // moving between the stage's own elements
+  stage.classList.remove('dragover');
+  icons.dragLeave();
+});
 stage.addEventListener('drop', e => {
   e.preventDefault();
   stage.classList.remove('dragover');
+  const at = dragPoint(e);
+  if (icons.drop(at)) return;
   const images = files.imageFilesFromDataTransfer(e.dataTransfer);
-  const sp = view.pointerPos(e);
-  run(() => reportImport(images, view.toCanvas(sp.x, sp.y)));
+  run(() => reportImport(images, at));
 });
 
 window.addEventListener('beforeunload', e => {

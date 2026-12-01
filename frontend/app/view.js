@@ -19,7 +19,9 @@ export class View {
     // UI state drawn over the document. region: {id, x, y, w, h} (see
     // region.js); handles: whether scale handles show (Select tool only).
     // regionMove: {id, holed, dx, dy} while region pixels are dragged.
-    this.overlay = { marquee: null, crop: null, region: null, handles: true, regionMove: null };
+    // ghost: {drawable, x, y, w, h} in canvas pixels, an icon being dragged
+    // from the icon panel, shown where and how large it will be placed.
+    this.overlay = { marquee: null, crop: null, region: null, handles: true, regionMove: null, ghost: null };
     this._colors = null;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -167,6 +169,12 @@ export class View {
       else if (move && s.id === move.id) this.drawRegionMove(ctx, s, move);
       else drawSprite(ctx, doc, s);
     }
+    const ghost = this.overlay.ghost;
+    if (ghost) {
+      ctx.globalAlpha = 0.8;
+      ctx.drawImage(ghost.drawable, ghost.x, ghost.y, ghost.w, ghost.h);
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -174,6 +182,14 @@ export class View {
     else this.drawSelection(ctx, c);
     if (this.overlay.region) this.drawRegion(ctx, c, this.overlay.region);
     if (this.overlay.marquee) this.drawMarquee(ctx, c, this.overlay.marquee);
+    if (ghost) {
+      const r = this.rectToScreen(ghost);
+      ctx.strokeStyle = c.accent;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, Math.round(r.w), Math.round(r.h));
+      ctx.setLineDash([]);
+    }
   }
 
   drawGrid(ctx, c) {

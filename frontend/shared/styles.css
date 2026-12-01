@@ -16,6 +16,7 @@
   --checker-a: #9a9aa3;
   --checker-b: #6a6a73;
   --danger: #ff6b6b;
+  --favorite: #f5c451;
   --on-accent: #ffffff;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
@@ -237,6 +238,131 @@ body {
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---- icon panel (icons.js): docked beside the tool palette while the Icon tool is active ---- */
+
+.icon-panel {
+  display: flex;
+  flex-direction: column;
+  width: 268px;
+  min-height: 0;
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+}
+.icon-panel[hidden] { display: none; }
+.icon-panel-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; color: var(--fg-muted); }
+.icon-panel-bar:has(#icon-delete) { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.icon-panel input {
+  padding: 3px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg);
+  font: inherit;
+}
+.icon-panel input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.icon-panel input[type="search"] { flex: 1; min-width: 0; }
+.icon-panel input[type="number"] { width: 56px; }
+.icon-panel .swatch { width: 24px; height: 24px; border-radius: 3px; }
+.icon-panel-bar > button:not(.swatch) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.icon-panel-bar > button:not(.swatch):hover { border-color: var(--fg-muted); }
+.icon-panel-bar > button:disabled { color: var(--fg-disabled); border-color: var(--border); cursor: default; }
+.icon-size-presets { display: flex; margin-left: auto; }
+.icon-size-presets button {
+  min-width: 30px;
+  padding: 3px 0;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.icon-size-presets button + button { border-left: 0; }
+.icon-size-presets button:first-child { border-radius: 4px 0 0 4px; }
+.icon-size-presets button:last-child { border-radius: 0 4px 4px 0; }
+.icon-size-presets button:hover { color: var(--fg); }
+.icon-size-presets button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); box-shadow: inset 0 0 0 1px var(--accent); }
+.icon-panel-bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+.icon-sections { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px; }
+
+.icon-section-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg-elev);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.icon-section-header::before { content: "▸"; width: 10px; color: var(--fg-muted); }
+.icon-section-header[aria-expanded="true"]::before { content: "▾"; }
+.icon-section-header:hover { background: var(--bg-hover); }
+.icon-section-count { margin-left: auto; color: var(--fg-muted); font-size: 12px; }
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 36px);
+  gap: 2px;
+  justify-content: space-between;
+  padding: 6px 8px;
+}
+.icon-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+.icon-cell:hover { background: var(--bg-hover); }
+.icon-cell[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Icon files draw in black (currentColor has no inherited color inside an
+   image); inverted, they read light on the dark theme. */
+.icon-cell img { width: 22px; height: 22px; filter: invert(0.9); pointer-events: none; }
+
+.icon-star {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 14px;
+  cursor: pointer;
+  visibility: hidden;
+}
+.icon-cell:hover .icon-star, .icon-star[aria-pressed="true"] { visibility: visible; }
+.icon-star:hover { color: var(--fg); }
+.icon-star[aria-pressed="true"] { color: var(--favorite); }
+
+.icon-note { padding: 8px 10px; color: var(--fg-muted); font-size: 12px; }
 
 /* ---- canvas ---- */
 

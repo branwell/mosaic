@@ -58,11 +58,13 @@ mosaic/
 │   ├── go.mod
 │   ├── main.go          # Entry point: flags, static server, API mount
 │   ├── api/             # HTTP handlers for /api/*
+│   ├── icons/           # Icon libraries folder: listing, favorites, soft delete
 │   └── mmsc/            # .mmsc pack/unpack and its tests
 ├── frontend/            # Static UI served by the Go binary; no build step
 │   ├── index.html
-│   ├── app/             # Editor modules (document, view, tools, arrange, raster, files, menu)
+│   ├── app/             # Editor modules (document, view, tools, arrange, raster, files, menu, icons)
 │   └── shared/          # Styles (dark theme) and small utilities
+├── icons/               # Icon libraries: one folder of SVG files per library (data, no code)
 └── data/                # Local scratch files; not committed
 ```
 

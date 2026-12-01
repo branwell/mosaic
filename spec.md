@@ -67,6 +67,7 @@ All operations below are recorded on the undo stack unless stated otherwise.
 - **Replace color** gives the sprite a new PNG image of its visible pixels in which every pixel that matches the *replace* color is recolored with the *with* color, and clears `crop`. With a region, only pixels inside the region change. A pixel matches when it is not fully transparent and each of its red, green and blue values is within the *tolerance* of the replace color's; tolerance is a percentage of the full 0–255 range, so 0% matches the exact color only. A matched pixel takes the with color's red, green and blue and keeps its own alpha, so soft edges stay soft; when the with color is Transparent it becomes fully transparent. Position and size are unchanged. The original image is not modified, and undo restores the sprite. When no pixel would change, nothing happens and no undo step is added.
 - **Paste pixels** creates a new sprite from copied region pixels (a new PNG image at the source resolution), placed over the canvas rectangle the region was copied from at the same display scale, appended on top and selected.
 - **Place text** creates a new PNG image of the typed text, drawn in one font, size and color at true pixel size and trimmed to the drawn pixels, and one sprite at natural size where the text box showed it, appended on top and selected. The text itself is not kept: from then on it is an ordinary image sprite.
+- **Place icon** creates a new PNG image of an icon from the icon libraries (see 4.15), drawn at true pixel size so its longest side is the chosen size, keeping the icon's aspect ratio, and in the chosen color: every pixel the icon draws takes that color and keeps its own alpha, so antialiased edges and translucent parts stay soft whatever colors the file used. One sprite at natural size is centered on the view center or the drop point, appended on top and selected. The icon file is not kept: from then on it is an ordinary image sprite.
 - **Group / Ungroup** set or clear `group` on the selected sprites.
 - **Bring to Front / Send to Back** move the selected sprites (keeping their relative order) to the end or start of the `sprites` array.
 - **Align** moves sprites so an edge or center matches the *reference* sprite, which is the first sprite that was selected. Variants: Left, Right, Top, Bottom, Horizontal Center, Vertical Center. Each moves along one axis only.
@@ -140,6 +141,7 @@ The tool palette on the left of the canvas holds one button per tool; the active
 | Region | M | Select a rectangle of pixels in the selected sprite (see 4.11). Scale handles are hidden. |
 | Text | T | Open a text box at the click point (see 4.13). Scale handles are hidden. |
 | Replace Color | R | Select the clicked sprite (see 4.14). Scale handles are hidden. |
+| Icons | I | As Select (handles shown, no crop on double-click); the icon panel is open beside the palette (see 4.15). |
 
 The editor starts with Select. Shift-dragging inside the one selected sprite switches to Region (4.1); a press outside the selected sprite in Region switches back to Select (4.11). Pasting copied pixels and placing text switch to Select so the new sprite can be moved at once. A region is kept when switching between Region and Replace Color, so a color can be replaced inside it.
 
@@ -314,9 +316,46 @@ The Replace Color tool recolors pixels of the one selected ungrouped sprite (see
 
 The swatches show their colors, a checkerboard for Transparent, and a dashed outline with a plus while no replace color is set. The replace color, the with color and the tolerance are editor settings remembered in this browser (local storage), separate from the background color and not part of the document. They start as no replace color, Transparent and 10%. The replace color comes only from the eyedropper; there is no palette for it. The with color's custom slots are the document's one palette (see 2.1), shared with the background panel.
 
+### 4.15 Icons
+
+The Icons tool opens a panel docked between the tool palette and the canvas, listing the icon libraries: a **Favorites** section first, then one section per library. On the canvas the tool acts as Select, so a placed icon can be moved and scaled without switching tools.
+
+A library is a folder of SVG files inside the *icons folder*, which sits beside the frontend and travels with the application (its location is a server flag; see the runbook). Each top-level folder is one library, named after the folder with its words capitalized (`phosphor-fill` shows as "Phosphor Fill"); every SVG file below it, at any depth, belongs to it, sorted by path. Hidden files and folders and non-SVG files (a library's LICENSE, for example) are ignored. Libraries are used as their authors ship them; no manifest is needed.
+
+| Gesture (Icons tool) | Effect |
+|---|---|
+| Select the Icons tool | Open the panel and re-read the icons folder. Switching to another tool closes it. |
+| Type in the search box | Show only icons whose file name contains the text, in every section, with matching sections expanded and sections without matches hidden. |
+| Click a section header | Collapse or expand it. Favorites starts expanded and libraries collapsed; the choice is remembered in this browser. |
+| Click an icon | Place it at the view center (see Place icon) and select it. The icon selection in the panel is cleared. |
+| Drag an icon onto the canvas | Over the canvas, a translucent ghost of the icon with a dashed outline follows the pointer, at the chosen size and color and the current zoom, centered where a drop would place it; the browser's own drag image is hidden, since it cannot show the size. Dropping places the icon exactly over the ghost. Leaving the canvas or pressing Escape removes the ghost. |
+| Click an icon's star | Add it to the end of Favorites, or remove it. The star shows on hover, and stays shown, filled, on favorites. |
+| Ctrl/⌘-click an icon | Add it to or remove it from the icon selection, without placing it. |
+| Shift-click an icon | Select the range from the last Ctrl-clicked or clicked icon in the same section. |
+| Click Delete, or press Delete or Backspace in the panel | Ask "Remove *n* icons?"; on Remove, move the selected icons out of their libraries (see below). The button reads *Delete n* for more than one icon and is disabled when none is selected. |
+| Escape in the panel | Clear the icon selection. |
+| Click Refresh | Re-read the icons folder, picking up SVG files added or removed outside Mosaic. |
+| Size field | The longest side of the next placed icon in canvas pixels, 4 to 1000. |
+| Click 16, 32, 48 or 64 beside it | Set the size to that preset. The preset matching the current size is highlighted. |
+| Color swatch | Open the color panel below it with White, Black and the document's 20 custom color slots, which work as in the background panel (4.12). There is no Transparent. |
+
+Size and color are editor settings remembered in this browser (local storage), not part of the document; they start as 48 and white. Like text, a placed icon is pixels: enlarging it afterwards blurs, so place it again at the larger size instead.
+
+**Favorites** are saved in the icons folder as `favorites.json`, in the order they were added, so they travel with the folder rather than staying in one browser:
+
+```json
+{ "version": 1, "favorites": [ "lucide/house.svg", "phosphor-fill/heart-fill.svg" ] }
+```
+
+Paths are relative to the icons folder, with `/` separators. Readers refuse a higher version than they know, and drop entries that are not icon paths or name icons that no longer exist.
+
+**Deleting** an icon moves its file to the hidden `.deleted` folder inside the icons folder, at the same relative path (replacing an earlier deleted copy), and removes it from Favorites. It can be recovered by moving the file back. Favorites and deletion change files, not the document: they are not undoable and do not mark the document dirty.
+
+**Icon files are only loaded as images.** The panel shows them with `<img>`, and placing parses the file into an XML document that is never attached to the page, sets its width and height, and draws it as an image. Nothing in an SVG file (script, event handlers, external references) can run or fetch, and the backend serves the files without parsing them.
+
 ## 5. User interface
 
-- Full-window layout: a menu bar on top (File, Edit, Arrange, View), a narrow tool palette down the left edge (tools, then the background color swatch), the canvas filling the remainder, and a one-line status bar at the bottom (zoom readout, selection summary, transient messages).
+- Full-window layout: a menu bar on top (File, Edit, Arrange, View), a narrow tool palette down the left edge (tools, then the background color swatch), the icon panel beside it while the Icons tool is active (4.15), the canvas filling the remainder, and a one-line status bar at the bottom (zoom readout, selection summary, transient messages).
 - Dark theme throughout, defined as CSS custom properties in `frontend/shared/styles.css`. Canvas background is a dark neutral; a subtle dot grid marks canvas pixels at 100% and scales with zoom.
 - Selected sprites show a thin accent outline; the reference sprite's outline is thicker. Handles are small filled squares.
 - Groups are outlined as one bounding box when selected.
@@ -330,28 +369,37 @@ Served by the Go binary alongside the static files. Loopback only. Every respons
 |---|---|---|
 | `POST /api/pack` | `multipart/form-data`: field `document` (JSON text) and one or more `image` file parts named `<id>.<ext>` | `application/octet-stream`: the `.mmsc` bytes |
 | `POST /api/unpack` | body: `.mmsc` bytes | JSON `{ "document": <document.json>, "images": { "<id>.<ext>": "<base64>" } }` |
+| `GET /api/icons` | none | JSON *listing*: `{ "libraries": [ { "id": "<folder>", "name": "<display name>", "icons": [ "<path>", … ] } ], "favorites": [ "<path>", … ] }`, libraries sorted by name, only those with at least one icon |
+| `POST /api/icons/delete` | JSON `{ "paths": [ "<path>", … ] }` | the new listing |
+| `PUT /api/icons/favorites` | JSON `{ "favorites": [ "<path>", … ] }` | the new listing |
+| `GET /icons/<path>` | none | the SVG file, as stored |
 
 Errors return a plain-text message with status 400 (bad input) or 500. The backend validates the document's `version` and that images and sprites agree, and does not otherwise interpret the document.
+
+An icon `<path>` is relative to the icons folder, `/`-separated, inside a library folder, ends in `.svg`, and has no empty, `.` or `..` segment, no segment starting with `.`, and no `\` or `:`. A request naming any other path is refused with 400 before anything changes; `/icons/` answers 404 for anything that is not an icon path, so it serves no directory listings, favorites, licenses or deleted files. Icon files are sent with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`, so an SVG opened directly in a tab cannot run script either. A missing icons folder lists no libraries.
 
 ## 7. Code organization
 
 ```text
-backend/main.go       flags (-addr, -frontend), static file server, API mount
-backend/api/          HTTP handlers; translate between HTTP and mmsc
+backend/main.go       flags (-addr, -frontend, -icons), static file servers, API mount
+backend/api/          HTTP handlers; translate between HTTP and mmsc or icons
 backend/mmsc/         Pack and Unpack; the only code that knows the archive layout
+backend/icons/        icon libraries folder: listing, icon path validation, soft delete, favorites file
+icons/                the icon libraries: one folder of SVG files per library, favorites.json
 frontend/index.html   page shell: menu bar, canvas, status bar
 frontend/app/main.js      wiring, keyboard shortcuts, menu actions
 frontend/app/document.js  model (images, sprites, groups), mutations, undo/redo, dirty flag
 frontend/app/view.js      canvas rendering, zoom/pan transform, hit-testing, handle geometry
 frontend/app/tools.js     pointer interactions: select, marquee, move, scale, crop, pan
 frontend/app/arrange.js   align, side by side, stack, z-order, group/ungroup
-frontend/app/raster.js    render sprites to an offscreen canvas and encode PNG (flatten, exports, crop, region pixels, color replace, text)
+frontend/app/raster.js    render sprites to an offscreen canvas and encode PNG (flatten, exports, crop, region pixels, color replace, text, icons)
 frontend/app/region.js    region geometry and the region operations (copy, clear, paste pixels)
 frontend/app/text.js      the Text tool's text box and options; places text as a new image sprite
 frontend/app/replace.js   the Replace Color tool's bar and settings; the replace color operation
-frontend/app/colorpanel.js the color panel shared by the background swatch and the Replace Color tool
+frontend/app/icons.js     the Icons tool's panel (libraries, favorites, search, curation) and placing icons
+frontend/app/colorpanel.js the color panel shared by the background swatch, the Replace Color tool and the Icons tool
 frontend/app/files.js     import (paste, drop, picker), open/save via File System Access API, palette files, recent files, API calls
-frontend/app/menu.js      menu bar, context menu, status bar and Save changes dialog DOM
+frontend/app/menu.js      menu bar, context menu, status bar and the dialogs (Save changes, Resize, message, confirm)
 frontend/app/keymap.js    the shortcut table: action name -> key string(s); the one file to edit for bindings
 frontend/app/keys.js      key-string normalizing, event naming, display formatting, keymap validation
 frontend/shared/styles.css dark theme tokens and layout
@@ -392,6 +440,7 @@ The document module has no DOM or canvas dependency. The view converts between s
 - **Ask to save, not to discard.** Agreed 2026-11-25. Replacing a dirty document asks "Save changes?" with Save, Don't Save and Cancel, the convention of desktop editors, instead of the browser's two-button "Discard unsaved changes?" confirm, which could not offer to save. It is an HTML `<dialog>` styled with the theme, since the browser's built-in prompts have only OK and Cancel. The leave-page warning on closing the tab stays the browser's, as pages cannot change it.
 - **Text becomes an image when placed.** Agreed 2026-11-21: the owner does not need to edit text after placing it. Drawing it into a PNG leaves the document model, the `.mmsc` format and the backend unchanged, makes every existing operation work on text, and makes the file independent of installed fonts. The cost is that placed text cannot be edited, and scaling it up blurs like any image. Fonts come from a fixed list rather than the machine's full font list, which would need a permission prompt (Local Font Access API).
 - **Replace Color is a tool with an eyedropper.** Agreed 2026-11-28. The color to replace is picked with an eyedropper from the Replace swatch, which has no palette (the owner's choice, 2026-11-28); matching an image's exact color from a palette is impractical with JPEG noise and smoothed edges, so the palette serves only the with color. It is the browser's own eyedropper (the EyeDropper API in Chrome and Edge), the one the color picker uses, for consistency and for its magnifier. A first version read the sprite's source pixel under a click on the canvas, which is exact; the browser's eyedropper reads the screen, so near edges, at zooms other than 100%, or on wide-gamut displays it may return a slightly different color, which the tolerance absorbs. It is a tool rather than a menu dialog because sampling is a canvas gesture, and a later local replace becomes a second click mode of the same tool. Tolerance is included from the start, since an exact match leaves a fringe of near-matching pixels; it is a per-channel limit so its effect is predictable. Matched pixels keep their alpha so smoothed edges against transparency stay smooth. Transparent is offered as a with color, which removes a flat background. Replace All covers the visible image or, when a region exists, only the region, which is why the region survives switching between the Region and Replace Color tools. Like Cut and Delete it creates a new PNG rather than editing the original, so the `.mmsc` format is unchanged. The color panel is shared with the background swatch, so both use the same custom slots.
+- **Icons are libraries of plain SVG files, placed as pixels.** Agreed 2026-11-29 for composing iOS and web UI mockups. Existing open icon sets are used as their authors ship them, one folder per library, browsed draw.io-style with a Favorites section on top; no icon library code, font or package is involved, only SVG files, which the owner accepted as data rather than a dependency. The first libraries are Lucide (ISC) and Phosphor regular and fill (MIT), each folder keeping its LICENSE; SF Symbols was set aside because Apple's license does not allow redistributing it. Like text, an icon becomes a PNG when placed, so the document model, the `.mmsc` format and every operation are unchanged, and the size is chosen before placing so the icon is drawn sharp. Recoloring by keeping each pixel's alpha and replacing its color works for fill, stroke and `currentColor` icons alike and keeps duotone icons' translucency; multicolor icons become one color. The icons folder is served by the Go binary because a page cannot list a folder by itself; a folder picker in the browser was considered and set aside because nothing would ship with the application. Favorites live in the icons folder, not browser storage, because the application is curated on one machine and used on another, and browser storage is per browser and per port. Deleting moves files to a hidden `.deleted` folder rather than erasing them, because curation deletes many icons at once and the standard library cannot reach the system trash on every platform; these are the backend's first writes to disk, confined to the icons folder by path validation. The panel is tied to the tool, not docked permanently, so the canvas keeps its width. While an icon is dragged, the canvas shows it at its placed size (added 2026-11-30 at the owner's request: the browser's drag image has a fixed size and ignores zoom, so the size could only be judged after dropping); the icon is rendered once when the drag starts and the drop uses that same rendering. Size presets 16, 32, 48 and 64 match common UI icon sizes. SVG files are only ever loaded as images, which is what makes an icon file inert.
 - **No rotation yet.** Rotation complicates crop, alignment and flatten; deferred as a future feature.
 
 ## 9. Future features

@@ -3,6 +3,9 @@ package main
 import (
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 )
@@ -68,5 +71,36 @@ func TestListenExplicitAddressDoesNotFallBack(t *testing.T) {
 	if err == nil {
 		ln.Close()
 		t.Fatal("listen succeeded, want error")
+	}
+}
+
+func TestIconFilesServesOnlyIcons(t *testing.T) {
+	root := t.TempDir()
+	for _, f := range []string{"lucide/a.svg", "lucide/LICENSE", "favorites.json", ".deleted/lucide/b.svg"} {
+		p := filepath.Join(root, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("<svg/>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := http.StripPrefix("/icons/", iconFiles(root))
+	for path, want := range map[string]int{
+		"/icons/lucide/a.svg":          http.StatusOK,
+		"/icons/lucide/LICENSE":        http.StatusNotFound,
+		"/icons/favorites.json":        http.StatusNotFound,
+		"/icons/.deleted/lucide/b.svg": http.StatusNotFound,
+		"/icons/lucide/":               http.StatusNotFound,
+		"/icons/lucide/%2e%2e/a.svg":   http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s = %d, want %d", path, rec.Code, want)
+		}
+		if want == http.StatusOK && rec.Header().Get("Content-Security-Policy") == "" {
+			t.Errorf("GET %s: no Content-Security-Policy", path)
+		}
 	}
 }

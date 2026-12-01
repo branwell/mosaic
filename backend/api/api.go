@@ -1,10 +1,12 @@
 // Package api exposes the local HTTP API used by the frontend: packing and
-// unpacking .mmsc files. It translates between HTTP and the mmsc package and
-// does nothing else.
+// unpacking .mmsc files, and listing and curating the icon libraries. It
+// translates between HTTP and the mmsc and icons packages and does nothing
+// else.
 package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -12,6 +14,7 @@ import (
 	"net/http"
 	"path"
 
+	"mosaic/icons"
 	"mosaic/mmsc"
 )
 
@@ -23,12 +26,72 @@ const (
 	// multipartMemory is how much of a multipart body stays in memory before
 	// Go spills parts to temporary files.
 	multipartMemory = 64 << 20
+
+	// maxIconRequest bounds the JSON body of the icon curation requests.
+	maxIconRequest = 4 << 20
 )
 
-// Register mounts the API handlers on mux.
-func Register(mux *http.ServeMux) {
+// Register mounts the API handlers on mux. iconsDir is the icon libraries
+// folder (see package icons).
+func Register(mux *http.ServeMux, iconsDir string) {
 	mux.HandleFunc("POST /api/pack", handlePack)
 	mux.HandleFunc("POST /api/unpack", handleUnpack)
+	mux.HandleFunc("GET /api/icons", func(w http.ResponseWriter, r *http.Request) { handleIcons(w, iconsDir) })
+	mux.HandleFunc("POST /api/icons/delete", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Paths []string `json:"paths"`
+		}
+		if decodeJSON(w, r, &req) {
+			iconChange(w, iconsDir, icons.Delete(iconsDir, req.Paths))
+		}
+	})
+	mux.HandleFunc("PUT /api/icons/favorites", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Favorites []string `json:"favorites"`
+		}
+		if decodeJSON(w, r, &req) {
+			iconChange(w, iconsDir, icons.SetFavorites(iconsDir, req.Favorites))
+		}
+	})
+}
+
+// handleIcons responds with the libraries and favorites:
+// {"libraries": [{"id", "name", "icons": [...]}], "favorites": [...]}.
+func handleIcons(w http.ResponseWriter, dir string) {
+	libs, favs, err := icons.List(dir)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	resp := struct {
+		Libraries []icons.Library `json:"libraries"`
+		Favorites []string        `json:"favorites"`
+	}{libs, favs}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		log.Printf("icons: write response: %v", err)
+	}
+}
+
+// iconChange answers a curation request: the fresh listing on success, 400
+// for a path that is not an icon, 500 otherwise.
+func iconChange(w http.ResponseWriter, dir string, err error) {
+	switch {
+	case errors.Is(err, icons.ErrInvalidPath):
+		httpError(w, http.StatusBadRequest, err)
+	case err != nil:
+		httpError(w, http.StatusInternalServerError, err)
+	default:
+		handleIcons(w, dir)
+	}
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxIconRequest)).Decode(v); err != nil {
+		httpError(w, http.StatusBadRequest, fmt.Errorf("read request: %w", err))
+		return false
+	}
+	return true
 }
 
 // handlePack accepts multipart/form-data with a "document" field (JSON text)
