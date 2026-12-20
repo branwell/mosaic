@@ -16,6 +16,8 @@ const FONTS = [
   ['Arial', 'Arial, sans-serif'],
   ['Helvetica', 'Helvetica, Arial, sans-serif'],
   ['Verdana', 'Verdana, sans-serif'],
+  ['Google Sans', '"Google Sans", sans-serif'],
+  ['Roboto', 'Roboto, sans-serif'],
   ['Trebuchet MS', '"Trebuchet MS", sans-serif'],
   ['Georgia', 'Georgia, serif'],
   ['Times New Roman', '"Times New Roman", Times, serif'],
