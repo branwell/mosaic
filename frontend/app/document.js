@@ -18,6 +18,33 @@ export function normalizePalette(palette) {
   return out;
 }
 
+// Saved text styles: a fixed number of slots, each a named combination of
+// font, size, color, bold and italic, or null when empty. The font is the
+// font list's label (text.js owns the list); this module only checks shapes.
+export const TEXT_STYLE_SLOTS = 10;
+export const TEXT_STYLE_NAME_MAX = 40;
+
+export function normalizeTextStyles(styles) {
+  const out = new Array(TEXT_STYLE_SLOTS).fill(null);
+  if (Array.isArray(styles)) {
+    for (let i = 0; i < TEXT_STYLE_SLOTS; i++) out[i] = normalizeTextStyle(styles[i]);
+  }
+  return out;
+}
+
+function normalizeTextStyle(v) {
+  if (!v || typeof v !== 'object') return null;
+  const { name, font, size, color } = v;
+  if (typeof name !== 'string' || typeof font !== 'string' || !font) return null;
+  if (!Number.isInteger(size) || size < 1) return null;
+  if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return null;
+  return {
+    name: name.trim().slice(0, TEXT_STYLE_NAME_MAX),
+    font, size, color: color.toLowerCase(),
+    bold: v.bold === true, italic: v.italic === true,
+  };
+}
+
 export function newId() {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
@@ -56,6 +83,7 @@ export class Document {
     this.sprites = [];
     this.view = { zoom: 1, panX: 0, panY: 0 };
     this.palette = normalizePalette(null);
+    this.textStyles = normalizeTextStyles(null);
     this.undoStack = [];
     this.redoStack = [];
     this.dirty = false;
@@ -250,6 +278,17 @@ export class Document {
     this.emit();
   }
 
+  // Set one text style slot (null empties it). Dirty but not undoable, like
+  // the palette.
+  setTextStyle(index, style) {
+    if (index < 0 || index >= TEXT_STYLE_SLOTS) return;
+    const next = normalizeTextStyles([style])[0];
+    if (JSON.stringify(next) === JSON.stringify(this.textStyles[index])) return;
+    this.textStyles[index] = next;
+    this.dirty = true;
+    this.emit();
+  }
+
   contentRect() { return unionRect(this.sprites.map(rectOf)); }
 
   referencedImageIds() { return new Set(this.sprites.map(s => s.image)); }
@@ -263,18 +302,21 @@ export class Document {
         .map(im => ({ id: im.id, ext: im.ext, width: im.width, height: im.height })),
       sprites: this.sprites.map(s => ({ ...s })),
       ...(this.palette.some(c => c) && { palette: [...this.palette] }),
+      ...(this.textStyles.some(t => t) && { textStyles: this.textStyles.map(t => t && { ...t }) }),
     };
   }
 
   // Replace the whole document (after New or Open). images: array of image
-  // records already decoded; sprites: plain records; view and palette: optional.
-  load({ images = [], sprites = [], view = null, palette = null, name = 'Untitled', handle = null }) {
+  // records already decoded; sprites: plain records; view, palette and
+  // textStyles: optional.
+  load({ images = [], sprites = [], view = null, palette = null, textStyles = null, name = 'Untitled', handle = null }) {
     this.reset();
     for (const im of images) this.addImage(im);
     this.sprites = sprites.map(s => ({ ...s }));
     this.dissolveSmallGroups();
     if (view) this.view = { zoom: view.zoom || 1, panX: view.panX || 0, panY: view.panY || 0 };
     this.palette = normalizePalette(palette);
+    this.textStyles = normalizeTextStyles(textStyles);
     this.name = name;
     this.handle = handle;
     this.emit();

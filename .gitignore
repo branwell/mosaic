@@ -38,3 +38,6 @@ _ignore/
 .DS_Store
 
 
+
+# Icons removed in the Icons panel (recoverable by hand; not committed)
+icons/.deleted/

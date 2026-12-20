@@ -19,6 +19,7 @@ const doc = new Document();
 const canvas = document.getElementById('editor');
 const stage = document.getElementById('stage');
 const palette = document.getElementById('palette');
+const docTitle = document.getElementById('doc-title');
 const view = new View(canvas, doc);
 const tools = attachTools(canvas, doc, view, {
   onContextMenu: p => contextMenu.open(p.x, p.y),
@@ -77,7 +78,9 @@ doc.onChange(() => {
   const n = doc.selection.size;
   status.setSelection(tools.region ? `region ${tools.region.w}×${tools.region.h} at ${tools.region.x}, ${tools.region.y}` : n === 0 ? `${doc.sprites.length} sprite${doc.sprites.length === 1 ? '' : 's'}`
     : n === 1 ? spriteSummary(doc.selectedSprites()[0]) : `${n} selected`);
-  document.title = `${doc.dirty ? '• ' : ''}${doc.name}.mmsc — Mosaic`;
+  const fileName = `${doc.dirty ? '• ' : ''}${doc.name}.mmsc`;
+  document.title = `${fileName} — Mosaic`;
+  docTitle.textContent = fileName;
 });
 
 function spriteSummary(s) {
@@ -413,8 +416,8 @@ const dialogOpen = () => !!document.querySelector('dialog[open]');
 window.addEventListener('keydown', e => {
   if (dialogOpen()) return; // the dialog handles its own keys
   const name = eventKeyName(e);
-  if (isField(e.target)) {
-    // In the text box, other Ctrl shortcuts (Save, Export…) place the text
+  if (isField(e.target) || text.contains(e.target)) {
+    // In the text box and its options, other Ctrl shortcuts (Save, Export…) place the text
     // first and then run, rather than reaching the browser.
     const action = name && keys.bindings.get(name);
     if (!text.contains(e.target) || !name?.startsWith('Ctrl+') || !action || TEXT_FIELD_ACTIONS.has(action)) return;

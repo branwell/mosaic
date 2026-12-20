@@ -123,7 +123,7 @@ export async function openFile(doc, handle = null) {
     const dec = await decodeImage(blob);
     decoded.push({ id: im.id, ext: im.ext, width: dec.width, height: dec.height, blob, drawable: dec.drawable });
   }
-  doc.load({ images: decoded, sprites: d.sprites, view: d.view, palette: d.palette, name: stripExt(handle.name), handle });
+  doc.load({ images: decoded, sprites: d.sprites, view: d.view, palette: d.palette, textStyles: d.textStyles, name: stripExt(handle.name), handle });
   await addRecent(handle);
 }
 

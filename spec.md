@@ -46,6 +46,8 @@ Z-order is the order of the `sprites` array: later entries draw on top. New spri
 
 **Palette** — the document's custom background colors (see 4.12): 20 slots, each an opaque color (`#rrggbb`) or empty. A new document's slots are all empty. Changing a slot makes the document dirty but is not an operation: it is not on the undo stack.
 
+**Text styles** — the document's saved text styles (see 4.13): 10 slots, each empty or a named combination of font, size, color, bold and italic. A new document's slots are all empty. Like the palette, changing a slot makes the document dirty but is not on the undo stack.
+
 ### 2.2 Canvas and coordinates
 
 - The canvas is infinite. There is no frame, page or fixed export area.
@@ -66,7 +68,7 @@ All operations below are recorded on the undo stack unless stated otherwise.
 - **Move region** gives the sprite a new PNG image of its visible pixels in which the region is first cleared as in Clear region, then its original pixels are drawn at the new position as a paste: drawn over what is there, so transparent parts of the moved pixels show the image beneath. Pixels moved past the image's edge are clipped off; the image does not grow. One undo step per drag. The region follows to the new position, clipped to the image. Clears `crop`; the original image is not modified.
 - **Replace color** gives the sprite a new PNG image of its visible pixels in which every pixel that matches the *replace* color is recolored with the *with* color, and clears `crop`. With a region, only pixels inside the region change. A pixel matches when it is not fully transparent and each of its red, green and blue values is within the *tolerance* of the replace color's; tolerance is a percentage of the full 0–255 range, so 0% matches the exact color only. A matched pixel takes the with color's red, green and blue and keeps its own alpha, so soft edges stay soft; when the with color is Transparent it becomes fully transparent. Position and size are unchanged. The original image is not modified, and undo restores the sprite. When no pixel would change, nothing happens and no undo step is added.
 - **Paste pixels** creates a new sprite from copied region pixels (a new PNG image at the source resolution), placed over the canvas rectangle the region was copied from at the same display scale, appended on top and selected.
-- **Place text** creates a new PNG image of the typed text, drawn in one font, size and color at true pixel size and trimmed to the drawn pixels, and one sprite at natural size where the text box showed it, appended on top and selected. The text itself is not kept: from then on it is an ordinary image sprite.
+- **Place text** creates a new PNG image of the typed text, drawn in one font, size, color, weight (normal or bold) and slant (upright or italic) at true pixel size and trimmed to the drawn pixels, and one sprite at natural size where the text box showed it, appended on top and selected. The text itself is not kept: from then on it is an ordinary image sprite.
 - **Place icon** creates a new PNG image of an icon from the icon libraries (see 4.15), drawn at true pixel size so its longest side is the chosen size, keeping the icon's aspect ratio, and in the chosen color: every pixel the icon draws takes that color and keeps its own alpha, so antialiased edges and translucent parts stay soft whatever colors the file used. One sprite at natural size is centered on the view center or the drop point, appended on top and selected. The icon file is not kept: from then on it is an ordinary image sprite.
 - **Group / Ungroup** set or clear `group` on the selected sprites.
 - **Bring to Front / Send to Back** move the selected sprites (keeping their relative order) to the end or start of the `sprites` array.
@@ -102,7 +104,10 @@ images/<id>.<ext>   one entry per image asset, original bytes (stored, no compre
       "crop": { "x": 0, "y": 0, "w": 320, "h": 240 }, "group": "g1" }
   ],
   "palette": [ "#3a6ea5", null, "#c0392b", null, null, null, null, null, null, null,
-               null, null, null, null, null, null, null, null, null, null ]
+               null, null, null, null, null, null, null, null, null, null ],
+  "textStyles": [ { "name": "Heading", "font": "Georgia", "size": 48, "color": "#ffffff",
+                    "bold": true, "italic": false },
+                  null, null, null, null, null, null, null, null, null ]
 }
 ```
 
@@ -112,6 +117,7 @@ Rules:
 - Groups have no record of their own; they exist through `sprites[].group`.
 - `view` is restored on open so the user sees what they saved.
 - `palette` is optional and written only when at least one slot is filled: an array of 20 entries, each `"#rrggbb"` or `null` for an empty slot. A missing `palette`, or an entry that is not a `#rrggbb` color, reads as empty slots.
+- `textStyles` is optional and written only when at least one slot is filled: an array of 10 entries, each `null` for an empty slot or an object with `name` (a string of at most 40 characters), `font` (a label from the Text tool's font list, such as `"Georgia"`), `size` (a positive integer, in pixels), `color` (`"#rrggbb"`), `bold` and `italic` (booleans). A missing `textStyles`, or an entry without a valid `font`, `size` or `color`, reads as empty slots; a missing `bold` or `italic` reads as false. A font not in the list is applied as the default font.
 - Only the Go backend reads and writes the archive. The browser exchanges the parts (document plus image blobs) with it over the local API.
 
 ### 3.1 Palette file: `.mmscpal`
@@ -248,7 +254,7 @@ Menu **File**: New (no shortcut; browsers reserve Ctrl+N), Open (Ctrl+O), Open R
 - Export PNG renders the bounding box of all sprites; Export Selection as PNG renders the bounding box of the selection. Both are transparent where nothing is drawn and go through a save dialog suggesting a `.png` name. They render as Flatten does (see Operations): at the density of the sharpest sprite, so a Retina screenshot resized to 50% exports with all its pixels and 1× sprites beside it become exact blocks, within the same size limit and with the same warning when detail must be lost.
 - The document is *dirty* after any undoable operation and clean after Save, Save As, New or Open. Closing or reloading a dirty tab prompts the browser's leave-page warning (its wording is the browser's own). New, Open and Open Recent on a dirty document first ask *Save changes to name.mmsc?* with Save (the default, on Enter), Don't Save and Cancel; Escape cancels. Save saves as Save does, and cancelling its Save As dialog cancels the New or Open as well.
 - Open Recent lists the last ten file handles stored in the browser's IndexedDB. Chrome may ask for permission again before reading one. When the chosen file can no longer be found (moved, renamed or deleted), a dialog says *Can't find name.mmsc*, explains that it may have been moved, renamed or deleted, and that it has been removed from Open Recent; OK or Escape closes it. The entry is removed and the current document is unchanged. (The Save changes question, if any, comes first, since the file is only read after it.)
-- The window title is `name.mmsc — Mosaic`, with a leading `•` when dirty.
+- The window title is `name.mmsc — Mosaic`, with a leading `•` when dirty. The menu bar shows the same `name.mmsc` (with the `•` when dirty) centered.
 
 ### 4.10 Undo
 
@@ -292,13 +298,28 @@ The Text tool adds text as an image. Text is edited only while its box is open; 
 
 | Gesture (Text tool) | Effect |
 |---|---|
-| Left-click on the canvas | Open a text box with its top-left at the click point. A bar above it (below it near the top edge) holds the font, the size and the color. |
-| Type | Enter starts a new line. The box grows with the text and shows it at the current zoom in the chosen font, size and color. |
-| Change font, size or color | Applies to all of the box's text at once. |
+| Left-click on the canvas | Open a text box with its top-left at the click point. A bar above it (below it near the top edge) holds the font, the size, the color, Bold (B), Italic (I) and Styles. |
+| Type | Enter starts a new line. The box grows with the text and shows it at the current zoom in the chosen font, size, color, bold and italic. |
+| Change font, size or color, or toggle Bold or Italic | Applies to all of the box's text at once. |
+| Click Styles | Open or close the styles panel (see below). |
 | Click the canvas, click outside the box, Escape, or Ctrl+Enter | Place the text (see Place text) and switch to Select with it selected. A box with no visible characters places nothing. |
 | Ctrl shortcuts other than text editing (for example Ctrl+S) | Place the text, then run the shortcut. Undo, redo, cut, copy, paste, select all and delete act on the text in the box. |
 
-Size is in canvas pixels, so text placed at size 32 is 32 pixels tall at 100% zoom however the view is zoomed while typing. Fonts are a fixed list of common families, each with a generic fallback, using what is installed on the machine; because the result is pixels, a placed text looks the same on a machine without that font. Line height is 1.25 times the size. Font, size and color are editor settings remembered in this browser (local storage), not part of the document; they start as the system sans-serif, 32 and white. Switching to another application while typing keeps the box open.
+Size is in canvas pixels, so text placed at size 32 is 32 pixels tall at 100% zoom however the view is zoomed while typing. Fonts are a fixed list of common families, each with a generic fallback, using what is installed on the machine; because the result is pixels, a placed text looks the same on a machine without that font. Line height is 1.25 times the size. Font, size, color, bold and italic are editor settings remembered in this browser (local storage), not part of the document; they start as the system sans-serif, 32, white, not bold and not italic. Switching to another application while typing keeps the box open.
+
+The styles panel lists the document's 10 text style slots (see 2.1), one per row, on the far side of the bar from the text box. A filled row shows the style's name drawn in its font, color, bold and italic, at its size but no larger than the row, clipped with an ellipsis at the panel's edge, with the size in pixels at the right; a dark color is shown on a light row so it stays readable. An empty row shows a dashed outline and "+ Save current style".
+
+| Gesture (styles panel) | Effect |
+|---|---|
+| Click an empty row | Save the current font, size, color, bold and italic there and open a name field in the row, filled with a suggested name (font, size, and bold or italic, for example "Georgia 48 bold") and selected. |
+| Enter in the name field, or click elsewhere | Keep the name; a blank name keeps the previous one. |
+| Escape in the name field | Cancel the naming; for a style just saved, the slot is empty again. |
+| Click a filled row | Apply its font, size, color, bold and italic to the text box; the panel closes a moment later. |
+| Double-click a filled row | Open the name field to rename it (the first click has already applied the style). |
+| Click a row's ↻ button | Replace the style with the current font, size, color, bold and italic, keeping its name. |
+| Escape, or click in the text box | Close the panel; the text box stays open. |
+
+A slot can be changed but not emptied, as with the palette. The styles are saved in `.mmsc` files.
 
 ### 4.14 Replace color
 
@@ -355,7 +376,7 @@ Paths are relative to the icons folder, with `/` separators. Readers refuse a hi
 
 ## 5. User interface
 
-- Full-window layout: a menu bar on top (File, Edit, Arrange, View), a narrow tool palette down the left edge (tools, then the background color swatch), the icon panel beside it while the Icons tool is active (4.15), the canvas filling the remainder, and a one-line status bar at the bottom (zoom readout, selection summary, transient messages).
+- Full-window layout: a menu bar on top (File, Edit, Arrange, View, with the document's file name centered), a narrow tool palette down the left edge (tools, then the background color swatch), the icon panel beside it while the Icons tool is active (4.15), the canvas filling the remainder, and a one-line status bar at the bottom (zoom readout, selection summary, transient messages).
 - Dark theme throughout, defined as CSS custom properties in `frontend/shared/styles.css`. Canvas background is a dark neutral; a subtle dot grid marks canvas pixels at 100% and scales with zoom.
 - Selected sprites show a thin accent outline; the reference sprite's outline is thicker. Handles are small filled squares.
 - Groups are outlined as one bounding box when selected.
@@ -439,6 +460,7 @@ The document module has no DOM or canvas dependency. The view converts between s
 - **Sprite copy goes to the system clipboard too.** Agreed 2026-11-24. Copying sprites used to fill only the internal clipboard, so an older image left on the system clipboard (a screenshot, say) won the next paste. Copy now also writes the selection as one PNG: other applications receive the combined image, and Mosaic recognises its own copy and pastes the separate sprites. Whatever was copied last wins, as users expect.
 - **Ask to save, not to discard.** Agreed 2026-11-25. Replacing a dirty document asks "Save changes?" with Save, Don't Save and Cancel, the convention of desktop editors, instead of the browser's two-button "Discard unsaved changes?" confirm, which could not offer to save. It is an HTML `<dialog>` styled with the theme, since the browser's built-in prompts have only OK and Cancel. The leave-page warning on closing the tab stays the browser's, as pages cannot change it.
 - **Text becomes an image when placed.** Agreed 2026-11-21: the owner does not need to edit text after placing it. Drawing it into a PNG leaves the document model, the `.mmsc` format and the backend unchanged, makes every existing operation work on text, and makes the file independent of installed fonts. The cost is that placed text cannot be edited, and scaling it up blurs like any image. Fonts come from a fixed list rather than the machine's full font list, which would need a permission prompt (Local Font Access API).
+- **Saved text styles live in the document, named; bold and italic join the options.** Agreed 2026-12-06. Ten slots, each a named font, size, color, bold and italic, kept in an optional `textStyles` field of `document.json` so they travel with the file like the palette; the format version stays 1 and the backend is unchanged. Browser storage was set aside because it is per browser and per port. The owner asked for a name drawn in the style itself, so the slots are a list of rows in a panel rather than swatches in the bar, and long names are clipped to the panel. Bold and italic were added at the same time, moving them out of future features, since a saved style should capture them; they are drawn with the font's own bold and italic. A style names its font by the font list's label rather than its CSS family list, so a file stays readable and survives a change to a fallback list. Applying is a click and renaming a double-click, as with the palette; replacing a style with the current options has its own button, because the first click of a double-click would already have applied the style and overwritten the current options. Changes are dirty but not undoable, like the palette.
 - **Replace Color is a tool with an eyedropper.** Agreed 2026-11-28. The color to replace is picked with an eyedropper from the Replace swatch, which has no palette (the owner's choice, 2026-11-28); matching an image's exact color from a palette is impractical with JPEG noise and smoothed edges, so the palette serves only the with color. It is the browser's own eyedropper (the EyeDropper API in Chrome and Edge), the one the color picker uses, for consistency and for its magnifier. A first version read the sprite's source pixel under a click on the canvas, which is exact; the browser's eyedropper reads the screen, so near edges, at zooms other than 100%, or on wide-gamut displays it may return a slightly different color, which the tolerance absorbs. It is a tool rather than a menu dialog because sampling is a canvas gesture, and a later local replace becomes a second click mode of the same tool. Tolerance is included from the start, since an exact match leaves a fringe of near-matching pixels; it is a per-channel limit so its effect is predictable. Matched pixels keep their alpha so smoothed edges against transparency stay smooth. Transparent is offered as a with color, which removes a flat background. Replace All covers the visible image or, when a region exists, only the region, which is why the region survives switching between the Region and Replace Color tools. Like Cut and Delete it creates a new PNG rather than editing the original, so the `.mmsc` format is unchanged. The color panel is shared with the background swatch, so both use the same custom slots.
 - **Icons are libraries of plain SVG files, placed as pixels.** Agreed 2026-11-29 for composing iOS and web UI mockups. Existing open icon sets are used as their authors ship them, one folder per library, browsed draw.io-style with a Favorites section on top; no icon library code, font or package is involved, only SVG files, which the owner accepted as data rather than a dependency. The first libraries are Lucide (ISC) and Phosphor regular and fill (MIT), each folder keeping its LICENSE; SF Symbols was set aside because Apple's license does not allow redistributing it. Like text, an icon becomes a PNG when placed, so the document model, the `.mmsc` format and every operation are unchanged, and the size is chosen before placing so the icon is drawn sharp. Recoloring by keeping each pixel's alpha and replacing its color works for fill, stroke and `currentColor` icons alike and keeps duotone icons' translucency; multicolor icons become one color. The icons folder is served by the Go binary because a page cannot list a folder by itself; a folder picker in the browser was considered and set aside because nothing would ship with the application. Favorites live in the icons folder, not browser storage, because the application is curated on one machine and used on another, and browser storage is per browser and per port. Deleting moves files to a hidden `.deleted` folder rather than erasing them, because curation deletes many icons at once and the standard library cannot reach the system trash on every platform; these are the backend's first writes to disk, confined to the icons folder by path validation. The panel is tied to the tool, not docked permanently, so the canvas keeps its width. While an icon is dragged, the canvas shows it at its placed size (added 2026-11-30 at the owner's request: the browser's drag image has a fixed size and ignores zoom, so the size could only be judged after dropping); the icon is rendered once when the drag starts and the drop uses that same rendering. Size presets 16, 32, 48 and 64 match common UI icon sizes. SVG files are only ever loaded as images, which is what makes an icon file inert.
 - **No rotation yet.** Rotation complicates crop, alignment and flatten; deferred as a future feature.
@@ -450,7 +472,8 @@ Not in scope now; listed so they are not implemented by accident and so costly-t
 - Rotation (90° steps and free) and flip
 - Opacity per sprite
 - Snapping and smart guides while dragging
-- Editable text (kept as text after placing); bold, italic, alignment and per-character styling; choosing from every installed font
+- Editable text (kept as text after placing); alignment and per-character styling; choosing from every installed font
+- Text style files for moving styles between documents, as `.mmscpal` does for colors; emptying a text style slot
 - Pixel editing beyond crop, region clear and color replace (effects, adjustments)
 - An explicit Image Size command that resamples an image to fewer (or more) pixels, for when a smaller file is wanted
 - Local color replace: a click recolors only the connected area within tolerance of the clicked pixel (flood fill); a magic-wand selection of such an area

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="shared/styles.css">
 </head>
 <body>
-  <nav class="menubar" id="menubar"><span class="brand">Mosaic</span></nav>
+  <nav class="menubar" id="menubar"><span class="brand">Mosaic</span><span class="doc-title" id="doc-title"></span></nav>
   <div class="workspace">
     <aside class="palette" id="palette" aria-label="Tools">
       <button data-tool="select" aria-label="Select">
@@ -65,6 +65,10 @@
           <select id="text-font" title="Font"></select>
           <input type="number" id="text-size" step="1" title="Size in canvas pixels">
           <label class="text-color" title="Color"><input type="color" id="text-color"></label>
+          <button class="text-toggle text-bold" id="text-bold" title="Bold" aria-pressed="false">B</button>
+          <button class="text-toggle text-italic" id="text-italic" title="Italic" aria-pressed="false">I</button>
+          <button class="text-styles-button" id="text-styles-button" title="Saved text styles" aria-haspopup="true" aria-expanded="false">Styles</button>
+          <div class="text-styles" id="text-styles" hidden></div>
         </div>
         <textarea id="text-input" wrap="off" spellcheck="false" rows="1" aria-label="Text"></textarea>
       </div>

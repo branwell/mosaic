@@ -180,8 +180,8 @@ export function recolor(px, from, to, tolerance) {
 // places them, so the result lands where the text box showed it. Returns the
 // canvas, its PNG bytes, and the canvas's offset (x, y) from the layout
 // origin; null if nothing would be drawn.
-export function renderText(text, { font, size, color }, lineHeight) {
-  const spec = `${size}px ${font}`;
+export function renderText(text, { font, size, color, bold = false, italic = false }, lineHeight) {
+  const spec = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px ${font}`;
   const probe = new OffscreenCanvas(1, 1).getContext('2d');
   probe.font = spec;
   const lh = size * lineHeight;
